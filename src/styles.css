@@ -585,20 +585,43 @@ html.no-color .scene-list { display: none; }
   .scene-band { grid-template-columns: 1fr; align-items: start; }
 }
 
-/* 图文环绕：古图／彩绘靠右浮动，原文绕排；画卷整行置于段后 */
+/* 图文版式：每段至多一个紧凑单元靠右浮动、正文绕排；其余单元排成段后的整行；画卷另起整行 */
 .u-yuan { display: flow-root; }
-.plates { float: right; flex-direction: column; flex-wrap: nowrap; gap: 14px; margin: 6px 0 10px 22px; }
+.plates { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; margin: 6px 0 12px; }
+.plates-float { float: right; flex-wrap: nowrap; margin: 6px 0 10px 22px; }
+.plates-row { clear: both; margin: 10px 0 14px; }
 .scene-list { clear: both; }
-@media (max-width: 559px) {
-  .plates { margin-left: 14px; gap: 10px; }
-  .plates .plate, .plates .plate-color { width: 108px; }
-  .plate figcaption { font-size: 1rem; }
+.plate-pair { display: grid; grid-template-columns: repeat(2, 104px); gap: 12px; text-align: center; }
+.plates-float .plate:not(.plate-color) { width: 116px; }
+.plates-float .plate-color { width: 116px; }
+.plates-float .plate-pair { grid-template-columns: repeat(2, 88px); gap: 10px; }
+.plates-float .plate-pair .plate { width: 100%; }
+.plate-pair .plate { width: 100%; }
+.plate-pair .plate-color img { aspect-ratio: 4/5; }
+.pp-cap { grid-column: 1 / -1; margin: 0; font-family: var(--font-brush); font-size: 1.15rem; letter-spacing: 0.1em; line-height: 1.3; }
+.pp-cap small { display: block; font-family: var(--font-serif); font-size: 0.7rem; color: var(--ink-muted); letter-spacing: 0.15em; }
+.pp-cap a, .plate figcaption a { display: inline; border: 0; padding: 0; background: none; border-radius: 0; transform: none; }
+/* 单栏的中宽屏：正文行很长，短段落绕不满一幅图，改把图排在段后 */
+@media (min-width: 560px) and (max-width: 1019px) {
+  .u-yuan.fs { display: flex; flex-direction: column; }
+  .u-yuan.fs .plates-float { float: none; order: 1; margin: 8px 0 10px; }
+  .u-yuan.fs .plates-float .plate-pair { grid-template-columns: repeat(2, 104px); gap: 12px; }
+  .u-yuan.fs .plates-float .plate:not(.plate-pair .plate), .u-yuan.fs .plates-float .plate-color:not(.plate-pair .plate) { width: 132px; }
+  .u-yuan.fs .plates-row { order: 2; }
+  .u-yuan.fs .scene-list { order: 3; }
 }
-@media (max-width: 359px) {
-  /* 极窄屏：绕排会把正文挤得太窄，图仍排在正文之后 */
-  .u-yuan { display: flex; flex-direction: column; }
-  .plates { order: 5; float: none; flex-direction: row; flex-wrap: wrap; margin: 6px 0 12px; }
-  .scene-list { order: 6; }
+@media (max-width: 559px) {
+  .plates-float { margin-left: 14px; }
+  .plates-float .plate, .plates-float .plate-color { width: 100px; }
+  .plates-row .plate:not(.plate-color), .plates-row .plate-color { width: 108px; }
+  .plate-pair { grid-template-columns: repeat(2, 84px); gap: 10px; }
+  .plate-pair .plate { width: 100%; }
+  .plate figcaption, .pp-cap { font-size: 1rem; }
+  /* 对照单元在窄屏太宽，不浮动，排在正文之后 */
+  .u-yuan.pf { display: flex; flex-direction: column; }
+  .u-yuan.pf .plates-float { float: none; order: 1; margin: 6px 0 10px; }
+  .u-yuan.pf .plates-row { order: 2; }
+  .u-yuan.pf .scene-list { order: 3; }
 }
 
 /* 图鉴单图页：图版随「原文」正文靠右浮动，标题与小标题整行在上，正文左缘保持齐整；古今对照的切换按钮、两幅图、同卷画卷整体靠右 */
@@ -615,4 +638,12 @@ html.no-color .scene-list { display: none; }
   .fig-layout .passage .fig-big { float: none; width: auto; margin: 0 0 14px; }
   .fig-layout.has-compare .compare-box { float: none; width: auto; margin: 0 0 14px; }
   .fig-layout.has-compare .compare-stage { grid-template-columns: 1fr; }
+}
+
+/* 画卷多于两幅：三列小卡，避免左栏拉得过长、右栏今译下方空出大片 */
+@media (min-width: 560px) {
+  .scene-list.many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .scene-list.many .scene-band { padding: 8px; gap: 8px; }
+  .scene-list.many .scene-band strong { font-size: 0.84rem; }
+  .scene-list.many .sb-eyebrow { display: none; }
 }
