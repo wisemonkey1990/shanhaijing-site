@@ -22,8 +22,8 @@
   --beast-blend: multiply;
   --beast-filter: none;
   --beast-op: 0.9;
-  --font-serif: "Noto Serif SC", "Shj Rare", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
-  --font-brush: "Ma Shan Zheng", "Noto Serif SC", "Shj Rare", "Kaiti SC", "STKaiti", serif;
+  --font-serif: "Shj Serif", "Shj Rare", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-brush: "Shj Brush", "Shj Serif", "Shj Rare", "Ma Shan Zheng", "Noto Serif SC", "Kaiti SC", "STKaiti", serif;
   --wrap: 1120px;
   --read: 780px;
   --ease: 260ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -226,7 +226,21 @@ html[data-script="t"] .t-s { display: none !important; }
 .scroll-grid.hai .sc-name { font-size: 1.55rem; }
 .sc-meta { font-size: 0.74rem; color: var(--ink-muted); }
 @media (max-width: 960px) { .scroll-grid, .scroll-grid.hai { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 520px) { .scroll-grid, .scroll-grid.hai { grid-template-columns: repeat(2, 1fr); } .scroll-card { min-height: 150px; } }
+/* 封面：古图居中，篇名作竖排题签 */
+.scroll-card.has-cover { min-height: 300px; align-content: stretch; grid-template-rows: auto 1fr auto; padding: 14px 12px 12px; }
+.scroll-card.has-cover .sc-no { justify-self: start; }
+.scroll-card.has-cover .sc-name {
+  position: absolute; top: 12px; right: 12px; z-index: 1; padding: 10px 5px; font-size: 1.3rem; line-height: 1.1;
+  background: var(--paper-light); border: 1px solid var(--line-strong); box-shadow: inset 0 0 0 3px var(--paper-light), inset 0 0 0 4px var(--line);
+}
+.scroll-grid.hai .scroll-card.has-cover .sc-name { font-size: 1.1rem; }
+.sc-cover { display: grid; place-items: center; min-height: 0; margin: 6px 0 2px; }
+.sc-cover img { width: 100%; height: 100%; max-height: 210px; object-fit: contain; opacity: 0.88; transition: transform var(--ease), opacity var(--ease); }
+.scroll-card:hover .sc-cover img { transform: scale(1.04); opacity: 1; }
+.scroll-grid.hai .scroll-card.has-cover { min-height: 270px; }
+.scroll-grid.hai .sc-cover { margin-top: 64px; }
+.scroll-grid.hai .sc-cover img { max-height: 150px; }
+@media (max-width: 520px) { .scroll-grid, .scroll-grid.hai { grid-template-columns: repeat(2, 1fr); } .scroll-card { min-height: 150px; } .scroll-card.has-cover, .scroll-grid.hai .scroll-card.has-cover { min-height: 240px; } .scroll-grid.hai .sc-cover { margin-top: 0; } }
 
 /* 图卡 */
 .kind-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
@@ -389,10 +403,10 @@ dialog#lightbox::backdrop { background: rgba(10, 8, 6, 0.86); backdrop-filter: b
 @media print { .site-head, .site-foot, .read-tools, .progress { display: none; } body { background: #fff; } }
 
 /* 古图：白底墨线，昼间正片叠底，夜间反相后滤色，像墨线浮在纸上 */
-.cf-img img, .daily-img img, .plate img, .fig-big img, .lb-body img { mix-blend-mode: multiply; }
-:root[data-theme="night"] .cf-img img, :root[data-theme="night"] .daily-img img, :root[data-theme="night"] .plate img, :root[data-theme="night"] .fig-big img { filter: invert(1); mix-blend-mode: screen; opacity: 0.88; }
+.cf-img img, .daily-img img, .plate img, .fig-big img, .lb-body img, .sc-cover img { mix-blend-mode: multiply; }
+:root[data-theme="night"] .sc-cover img, :root[data-theme="night"] .cf-img img, :root[data-theme="night"] .daily-img img, :root[data-theme="night"] .plate img, :root[data-theme="night"] .fig-big img { filter: invert(1); mix-blend-mode: screen; opacity: 0.88; }
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="auto"] .cf-img img, :root[data-theme="auto"] .daily-img img, :root[data-theme="auto"] .plate img, :root[data-theme="auto"] .fig-big img { filter: invert(1); mix-blend-mode: screen; opacity: 0.88; }
+  :root[data-theme="auto"] .sc-cover img, :root[data-theme="auto"] .cf-img img, :root[data-theme="auto"] .daily-img img, :root[data-theme="auto"] .plate img, :root[data-theme="auto"] .fig-big img { filter: invert(1); mix-blend-mode: screen; opacity: 0.88; }
 }
 .lb-body img { mix-blend-mode: normal; background: #f6f0e1; }
 .cf-img, .plate a, .fig-big, .daily-card { background-color: var(--paper-light); }

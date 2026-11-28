@@ -83,6 +83,24 @@ const NAV = [
   ['/search/', '检索'],
 ];
 
+// Set by the build: hashed asset URLs and the per-page font subset manifest.
+export const assets = { css: '/app.css', js: '/app.js', fonts: null };
+
+function fontFaces(path) {
+  const m = assets.fonts;
+  if (!m) return '';
+  const fam = { serif: 'Shj Serif', brush: 'Shj Brush', rare1: 'Shj Rare', rare2: 'Shj Rare', rare3: 'Shj Rare' };
+  const face = (kind, f) => `@font-face{font-family:'${fam[kind]}';src:url(/fonts/sub/${f.file}) format('woff2');font-display:swap;unicode-range:${f.range}}`;
+  const page = m.pages[path] ?? {};
+  const list = [];
+  for (const kind of ['serif', 'brush', 'rare1', 'rare2', 'rare3']) {
+    if (m.core[kind]) list.push(face(kind, m.core[kind]));
+    if (page[kind]) list.push(face(kind, page[kind]));
+  }
+  const preload = m.core.serif ? `<link rel="preload" href="/fonts/sub/${m.core.serif.file}" as="font" type="font/woff2" crossorigin>\n` : '';
+  return `${preload}<style>${list.join('')}</style>`;
+}
+
 export function layout({ title, description = '', body, path = '/', siteUrl = '', bodyClass = '', ogImage = '' }) {
   const canonical = siteUrl ? `<link rel="canonical" href="${esc(siteUrl + path)}">` : '';
   const og = ogImage && siteUrl ? `<meta property="og:image" content="${esc(siteUrl + ogImage)}">` : '';
@@ -101,9 +119,9 @@ export function layout({ title, description = '', body, path = '/', siteUrl = ''
 ${og}
 ${canonical}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/fonts/fonts.css">
-<link rel="stylesheet" href="/fonts/rare.css">
-<link rel="stylesheet" href="/app.css">
+${fontFaces(path)}
+<link rel="stylesheet" href="${assets.css}">
+<link rel="stylesheet" href="/fonts/fonts.css" media="print" onload="this.media='all'">
 <script>
 try{var d=document.documentElement,t=localStorage.getItem('shj-theme'),s=localStorage.getItem('shj-script');
 if(t)d.dataset.theme=t;if(s)d.dataset.script=s;
@@ -134,26 +152,31 @@ ${body}
   </div>
 </footer>
 <dialog id="lightbox" aria-label="图版"><button class="lb-close" type="button" aria-label="关闭">×</button><div class="lb-body"></div></dialog>
-<script src="/app.js" defer></script>
+<script src="${assets.js}" defer></script>
 </body>
 </html>`;
 }
 
-function plate(f, { size = 'thumb' } = {}) {
+function plate(f, { size = 'thumb', eager = false, sizes = '' } = {}) {
   const src = size === 'thumb' ? `/thumb/${f.id}.webp` : `/img/${f.id}.webp`;
   const w = size === 'thumb' ? 360 : f.w;
   const h = size === 'thumb' ? Math.round((f.h * 360) / f.w) : f.h;
   const alt = f.name_t ? `${f.name_s}（古图：${f.kindLabel}）` : `古图（${f.kindLabel}）`;
-  return `<img src="${src}" width="${w}" height="${h}" loading="lazy" decoding="async" alt="${esc(alt)}">`;
+  const load = eager ? 'fetchpriority="high"' : 'loading="lazy"';
+  const set = size === 'full' && sizes ? ` srcset="/thumb/${f.id}.webp 360w, /img/${f.id}.webp ${f.w}w" sizes="${sizes}"` : '';
+  return `<img src="${src}"${set} width="${w}" height="${h}" ${load} decoding="async" alt="${esc(alt)}">`;
 }
 
-function figCard(f) {
+function figCard(f, eager = false) {
   return `<a class="card-fig" href="${figPath(f.id)}" data-kind="${esc(f.kind)}">
-  <span class="cf-img">${plate(f)}</span>
+  <span class="cf-img">${plate(f, { eager })}</span>
   <span class="cf-name">${f.name_t ? dual(f.name_t, f.name_s) : '未识名'}</span>
   <span class="cf-kind">${f.kindLabel}</span>
 </a>`;
 }
+
+// 每篇封面图（public/cover/，由 scripts/make-covers.py 生成）
+const COVERS = { 1: 'b085', 2: 'b069', 3: 'b038', 4: 'b043', 5: 'a096', 6: 'a113', 7: 'a100', 8: 'a103', 9: 'a105', 10: 'b112', 11: 'a107', 12: 'b053', 13: 'a108', 14: 'b054', 15: 'b057', 16: 'a132', 17: 'a109', 18: 'a133' };
 
 export function homePage(P, ctx) {
   const { chapters, figs } = P;
@@ -165,9 +188,11 @@ export function homePage(P, ctx) {
   const hai = chapters.filter((c) => c.group === '海经');
   const chapCard = (c) => {
     const nFig = figs.filter((f) => f.ci === c.n - 1).length;
-    return `<a class="scroll-card" href="${chapterPath(c.n)}">
+    const cover = figs.find((f) => f.id === COVERS[c.n]);
+    return `<a class="scroll-card${cover ? ' has-cover' : ''}" href="${chapterPath(c.n)}">
   <span class="sc-no">${['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八'][c.n]}</span>
   <span class="sc-name">${dual(c.name_t, c.name_s)}</span>
+  ${cover ? `<span class="sc-cover"><img src="/cover/${cover.id}.webp" width="240" height="300" loading="lazy" decoding="async" alt="${esc(cover.name_s)}"></span>` : ''}
   <span class="sc-meta">${c.paras.length} 段${nFig ? ` · ${nFig} 图` : ''}</span>
 </a>`;
   };
@@ -332,7 +357,7 @@ export function bestiaryPage(P, ctx) {
     <input id="fig-q" type="search" placeholder="按名称筛选" aria-label="按名称筛选" autocomplete="off">
   </div>
   <div class="fig-grid" id="fig-grid">
-    ${figs.map((f) => `<div class="fg-item" data-kind="${esc(f.kind)}" data-name="${esc((f.name_s ?? '') + (f.name_t ?? ''))}">${figCard(f)}</div>`).join('')}
+    ${figs.map((f, i) => `<div class="fg-item" data-kind="${esc(f.kind)}" data-name="${esc((f.name_s ?? '') + (f.name_t ?? ''))}">${figCard(f, i < 6)}</div>`).join('')}
   </div>
   <p class="muted" id="fig-none" hidden>没有找到匹配的图。</p>
 </div>`;
@@ -360,7 +385,7 @@ ${u?.tr ? `<div class="jinyi"><span class="tag">${u.trSite ? '今译 · 本站�
   const body = `<div class="wrap fig-page">
   <nav class="crumb" aria-label="面包屑"><a href="/tu/">图鉴</a> · <a href="/tu/?kind=${encodeURIComponent(f.kind)}">${f.kindLabel}</a></nav>
   <div class="fig-layout">
-    <figure class="fig-big"><a href="/img/${f.id}.webp" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-full="/img/${f.id}.webp">${plate(f, { size: 'full' })}</a>
+    <figure class="fig-big"><a href="/img/${f.id}.webp" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-full="/img/${f.id}.webp">${plate(f, { size: 'full', eager: true, sizes: '(max-width: 380px) 360px, 600px' })}</a>
       <figcaption>清·吴任臣《增补绘像山海经广注》卷首绘像</figcaption></figure>
     <div class="fig-info">
       <p class="eyebrow">${f.kindLabel}</p>

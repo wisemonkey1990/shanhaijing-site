@@ -1,8 +1,9 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  prepare, homePage, chapterIndexPage, chapterPage, bestiaryPage, figurePage, booksPage, searchPage, aboutPage, notFoundPage, searchIndex, chapterPath, figPath,
+  assets, prepare, homePage, chapterIndexPage, chapterPage, bestiaryPage, figurePage, booksPage, searchPage, aboutPage, notFoundPage, searchIndex, chapterPath, figPath,
 } from '../src/render.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +50,6 @@ function buildFonts() {
     }
   };
   take('noto-serif-sc', '400.css');
-  take('noto-serif-sc', '600.css');
   take('ma-shan-zheng', '400.css');
   fs.writeFileSync(path.join(out, 'fonts.css'), css);
 }
@@ -62,7 +62,17 @@ export function build() {
   fs.rmSync(dist, { recursive: true, force: true });
   fs.mkdirSync(dist, { recursive: true });
   copyDir(path.join(root, 'public'), dist);
-  fs.copyFileSync(path.join(root, 'src/styles.css'), path.join(dist, 'app.css'));
+  const hashed = (src, name, ext) => {
+    const buf = fs.readFileSync(src);
+    const file = `${name}.${crypto.createHash('sha1').update(buf).digest('hex').slice(0, 10)}.${ext}`;
+    fs.writeFileSync(path.join(dist, file), buf);
+    return `/${file}`;
+  };
+  assets.css = hashed(path.join(root, 'src/styles.css'), 'app', 'css');
+  assets.js = hashed(path.join(dist, 'app.js'), 'app', 'js');
+  fs.rmSync(path.join(dist, 'app.js'));
+  const manifestFile = path.join(root, 'src/data/font-manifest.json');
+  assets.fonts = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile, 'utf8')) : null;
   buildFonts();
   const { P, pages } = buildPages(book, books, { siteUrl });
   for (const [file, html] of pages) {
