@@ -213,8 +213,12 @@
         if (inner) inner.style.opacity = String(1 - clamp(p * 1.5 - 0.15));
         if (rise) {
           const q = clamp((p - 0.3) / 0.6);
-          rise.style.transform = `translate3d(0, ${(1 - q) * 104}%, 0)`;
-          rise.style.opacity = String(clamp(q * 2.2));
+          // 原位不动：自底部向上渐显，同时由虚化聚焦、由淡变实
+          const m = `linear-gradient(to top, #000 ${(q * 135 - 35).toFixed(1)}%, transparent ${(q * 135).toFixed(1)}%)`;
+          rise.style.webkitMaskImage = m;
+          rise.style.maskImage = m;
+          rise.style.filter = q < 1 ? `blur(${((1 - q) * 14).toFixed(1)}px)` : '';
+          rise.style.opacity = String(clamp(q * 1.6));
           rise.style.visibility = q > 0 ? 'visible' : 'hidden';
         }
       };
