@@ -53,6 +53,18 @@ function renderPara(p) {
 export function figPath(id) { return `/tu/${id}/`; }
 export function chapterPath(n) { return `/jing/${n}/`; }
 
+
+// 画卷题名常被截断（如「…名犀：还」），说明文字又与题名重复；整理成题名 + 可选的补充句。
+function sceneText(s) {
+  const title = String(s.title ?? '').replace(/[：:，,、][^。：:，,、]{0,2}$/, '').trim();
+  let rest = String(s.caption ?? '').trim();
+  if (rest.startsWith(title)) rest = rest.slice(title.length);
+  else if (rest.replace(/[。\s]+$/, '') === String(s.title ?? '').trim()) rest = '';
+  rest = rest.replace(/^[。，、：:；\s]+/, '');
+  const desc = /。$/.test(rest) && rest.length >= 6 ? rest : '';
+  return { title, desc };
+}
+
 export function prepare(book) {
   const siteTr = book.siteTr ?? {};
   const chapters = book.chapters.map((c) => ({
@@ -84,6 +96,7 @@ export function prepare(book) {
   }));
   const scenes = (media.scenes ?? []).map((s) => ({
     ...s,
+    ...sceneText(s),
     chapName: chapters[s.ci]?.name_s ?? '',
     chapNum: (s.ci ?? 0) + 1,
   }));
@@ -446,7 +459,7 @@ export function chapterPage(P, ctx, c) {
       ? `<div class="scene-list">${unitScenes.map((s) => {
         const full = mediaUrl(P, 'scene', s.id, false);
         const thumb = mediaUrl(P, 'scene', s.id, true);
-        return `<figure class="scene-band"><a href="${esc(full)}" data-lightbox="${s.id}" data-cap="${esc(s.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${s.caption}`)}" data-full="${esc(full)}" data-wide="1" data-color="1"><img class="color-img" src="${esc(thumb)}" width="420" height="${Math.round((s.h * 420) / s.w)}" loading="lazy" decoding="async" alt="${esc(s.title)}"></a><figcaption><span class="sb-eyebrow">设色画卷</span><strong>${esc(s.title)}</strong><p>${esc(s.caption)}</p></figcaption></figure>`;
+        return `<figure class="scene-band"><a href="${esc(full)}" data-lightbox="${s.id}" data-cap="${esc(s.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${s.title}`)}" data-full="${esc(full)}" data-wide="1" data-color="1"><img class="color-img" src="${esc(thumb)}" width="420" height="${Math.round((s.h * 420) / s.w)}" loading="lazy" decoding="async" alt="${esc(s.title)}"></a><figcaption><span class="sb-eyebrow">设色画卷</span><strong>${esc(s.title)}</strong>${s.desc ? `<p>${esc(s.desc)}</p>` : ''}</figcaption></figure>`;
       }).join('')}</div>`
       : '';
 
@@ -595,12 +608,12 @@ ${primaryBeast?.desc ? `<div class="color-note"><span class="tag tag-color">彩�
         w: primaryScene.w,
         h: primaryScene.h,
         cap: primaryScene.title,
-        sub: `《图解山海经》设色画卷 — ${primaryScene.caption}`,
+        sub: `《图解山海经》设色画卷 — ${primaryScene.title}`,
         credit: `《图解山海经》设色画卷 · ${primaryScene.title}`,
         wide: true,
       };
     const extraSceneHtml = primaryBeast && primaryScene
-      ? `<figure class="fig-scene-extra"><a href="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-lightbox="${primaryScene.id}" data-cap="${esc(primaryScene.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${primaryScene.caption}`)}" data-full="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-wide="1" data-color="1"><img class="color-img" src="${esc(mediaUrl(P, 'scene', primaryScene.id, true))}" width="420" height="${Math.round((primaryScene.h * 420) / primaryScene.w)}" loading="lazy" decoding="async" alt="${esc(primaryScene.title)}"></a><figcaption>同卷设色画卷：${esc(primaryScene.title)}</figcaption></figure>`
+      ? `<figure class="fig-scene-extra"><a href="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-lightbox="${primaryScene.id}" data-cap="${esc(primaryScene.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${primaryScene.title}`)}" data-full="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-wide="1" data-color="1"><img class="color-img" src="${esc(mediaUrl(P, 'scene', primaryScene.id, true))}" width="420" height="${Math.round((primaryScene.h * 420) / primaryScene.w)}" loading="lazy" decoding="async" alt="${esc(primaryScene.title)}"></a><figcaption>同卷设色画卷：${esc(primaryScene.title)}</figcaption></figure>`
       : '';
 
     visualBlock = `<div class="compare-box" data-view="both">
