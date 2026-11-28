@@ -466,7 +466,7 @@ export function chapterPage(P, ctx, c) {
     const trans = u.tr
       ? `<div class="jinyi${u.trSite ? ' site' : ''}"><span class="tag">${u.trSite ? '今译 · 本站补译' : '今译'}</span><p>${esc(u.tr)}</p></div>`
       : `<div class="jinyi empty"><span class="tag">今译</span><p>这一段暂时没有今译。</p></div>`;
-    return `<article class="unit" id="u${ui + 1}"><div class="u-yuan">${orig}${plates}${scenesHtml}</div>${trans}</article>`;
+    return `<article class="unit" id="u${ui + 1}"><div class="u-yuan">${plates}${orig}${scenesHtml}</div>${trans}</article>`;
   }).join('\n');
 
   const toc = secTitles.length > 1
