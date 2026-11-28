@@ -57,6 +57,7 @@ function buildFonts() {
 export function build() {
   const siteUrl = (process.env.SITE_URL ?? '').replace(/\/$/, '');
   const book = JSON.parse(fs.readFileSync(path.join(root, 'src/data/book.json'), 'utf8'));
+  book.siteTr = JSON.parse(fs.readFileSync(path.join(root, 'src/data/site-translations.json'), 'utf8'));
   const books = JSON.parse(fs.readFileSync(path.join(root, 'src/data/books.json'), 'utf8'));
   fs.rmSync(dist, { recursive: true, force: true });
   fs.mkdirSync(dist, { recursive: true });

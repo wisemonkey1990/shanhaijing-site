@@ -37,3 +37,36 @@ describe('reading list', () => {
     expect(groups.length).toBeGreaterThan(0);
   });
 });
+
+describe('completeness', () => {
+  const siteTr = JSON.parse(readFileSync('src/data/site-translations.json', 'utf8'));
+  it('every figure is named and placed', () => {
+    for (const f of book.figs) {
+      expect(f.name_t, f.id).toBeTruthy();
+      expect(f.ci, f.id).not.toBeNull();
+    }
+  });
+  it('no Wikisource licence boilerplate in the text', () => {
+    for (const c of book.chapters) for (const p of c.paras) expect(p.s).not.toMatch(/公有领域|Publicdomain/);
+  });
+  it('every paragraph has a translation, from the source or the site', () => {
+    for (const c of book.chapters)
+      for (const u of c.units) expect(u.tr || siteTr[`${c.n}:${u.a}`], `${c.n}:${u.a}`).toBeTruthy();
+  });
+  it('site translations only fill gaps', () => {
+    const keys = Object.keys(siteTr).filter((k) => !k.startsWith('_'));
+    for (const k of keys) {
+      const [n, a] = k.split(':').map(Number);
+      const u = book.chapters[n - 1].units.find((x) => x.a === a);
+      expect(u, k).toBeTruthy();
+      expect(u.tr, k).toBeFalsy();
+    }
+  });
+});
+
+describe('translation hygiene', () => {
+  it('no placeholder boxes or source markup in translations', () => {
+    for (const c of book.chapters)
+      for (const u of c.units) if (u.tr) expect(u.tr, `${c.n}:${u.a}`).not.toMatch(/[■【】]|【注释】|【译文】/);
+  });
+});

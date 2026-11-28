@@ -22,8 +22,8 @@
   --beast-blend: multiply;
   --beast-filter: none;
   --beast-op: 0.9;
-  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
-  --font-brush: "Ma Shan Zheng", "Noto Serif SC", "Kaiti SC", "STKaiti", serif;
+  --font-serif: "Noto Serif SC", "Shj Rare", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-brush: "Ma Shan Zheng", "Noto Serif SC", "Shj Rare", "Kaiti SC", "STKaiti", serif;
   --wrap: 1120px;
   --read: 780px;
   --ease: 260ms cubic-bezier(0.22, 1, 0.36, 1);
