@@ -183,6 +183,16 @@
       const sun = layer('sun'); const far = layer('far'); const mid = layer('mid'); const near = layer('near');
       const b1 = hero.querySelector('.beast.b1'); const b2 = hero.querySelector('.beast.b2');
       const inner = hero.querySelector('.hero-inner');
+      // 山经章节收进英雄区底部，随滚动从下方浮现；放不下（窄屏、矮屏）就留在原处正常滚动
+      let rise = null;
+      const shan = document.querySelector('[aria-labelledby="h-shan"]');
+      if (shan && innerWidth > 720 && shan.offsetHeight <= (innerHeight - 68) * 0.84) {
+        rise = document.createElement('div');
+        rise.className = 'hero-rise';
+        shan.before(rise);
+        rise.append(shan);
+        hero.append(rise);
+      }
       const chars = [...hero.querySelectorAll('.hero-title span')];
       let visible = true; let queued = false;
       const run = () => {
@@ -201,6 +211,12 @@
         chars[1]?.style.setProperty('translate', `0 ${-p * vh * 0.16}px`);
         chars[2]?.style.setProperty('translate', `${p * spread}px ${-p * vh * 0.06}px`);
         if (inner) inner.style.opacity = String(1 - clamp(p * 1.5 - 0.15));
+        if (rise) {
+          const q = clamp((p - 0.3) / 0.6);
+          rise.style.transform = `translate3d(0, ${(1 - q) * 104}%, 0)`;
+          rise.style.opacity = String(clamp(q * 2.2));
+          rise.style.visibility = q > 0 ? 'visible' : 'hidden';
+        }
       };
       const queue = () => { if (visible && !queued) { queued = true; requestAnimationFrame(run); } };
       new IntersectionObserver(([e]) => { visible = e.isIntersecting; queue(); }).observe(track);
