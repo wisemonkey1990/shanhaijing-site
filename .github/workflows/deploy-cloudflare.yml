@@ -28,7 +28,7 @@ jobs:
       - run: npm run test
       - run: npm run build
         env:
-          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_URL: https://shanhaijing.lightos.wiki
       - name: Deploy to Cloudflare Workers
         if: env.HAS_CF == 'true'
         uses: cloudflare/wrangler-action@v3
