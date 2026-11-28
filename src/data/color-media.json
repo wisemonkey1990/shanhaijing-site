@@ -1,5 +1,5 @@
 {
-  "baseUrl": "https://shj-img.lightos.wiki",
+  "baseUrl": "/media",
   "sources": {
     "maps": "《图解山海经》（徐客编著），据张步天教授《山海经》考察路线图绘制，跨页无缝拼接",
     "beasts": "《山海异兽志·彩图版》（毛豆绘著），国风设色单兽彩绘",

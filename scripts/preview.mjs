@@ -10,8 +10,9 @@ const port = Number(process.env.PORT ?? 4173);
 
 http.createServer((req, res) => {
   const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (url.startsWith('/_media/') && fs.existsSync(localMedia)) {
-    const mf = path.join(localMedia, url.slice('/_media/'.length));
+  if ((url.startsWith('/media/') || url.startsWith('/_media/')) && fs.existsSync(localMedia)) {
+    const prefix = url.startsWith('/media/') ? '/media/' : '/_media/';
+    const mf = path.join(localMedia, url.slice(prefix.length));
     if (mf.startsWith(localMedia) && fs.existsSync(mf) && fs.statSync(mf).isFile()) {
       res.writeHead(200, { 'content-type': types[path.extname(mf)] ?? 'application/octet-stream' });
       fs.createReadStream(mf).pipe(res);

@@ -675,7 +675,7 @@ export function aboutPage(P, ctx) {
 <h2 class="sub">原文</h2><p>取自<a href="${SOURCES.text.url}" rel="noopener">${SOURCES.text.name}</a>。《山海经》为先秦古籍，原文属公有领域；郭璞注同。正文按维基文库的分段和异体字呈现，简体版由繁体自动转换，个别生僻字沿用原字。</p>
 <h2 class="sub">今译</h2><p>取自<a href="${SOURCES.trans.url}" rel="noopener">${SOURCES.trans.name}</a>，按段与原文对齐。该站有十几处段落缺今译（主要在南山经后半、海内东经和大荒北经），由本站据原文补译，页面上标为「本站补译」。</p>
 <h2 class="sub">清代古图</h2><p>取自${SOURCES.images.name}。图为清代木刻绘像，原书页面上自带名称、形貌与所出之山的题记。图版属公有领域，本站只做裁切与压缩。</p>
-<h2 class="sub">现代彩绘与考察路线图</h2><p>为便于古今对读与地理方位查考，本站精选融合了 ${P.maps.length} 幅跨页拼接的山海考察路线图、${P.beasts.length} 幅国风设色单兽彩绘及 ${P.scenes.length} 幅设色山川画卷（参考自《山海异兽志·彩图版》《图解山海经》），静态图片统一托管于独立资源域 <code>shj-img.lightos.wiki</code>。在篇目阅读页可通过顶部「彩图」开关随时显隐。</p>
+<h2 class="sub">现代彩绘与考察路线图</h2><p>为便于古今对读与地理方位查考，本站精选融合了 ${P.maps.length} 幅跨页拼接的山海考察路线图、${P.beasts.length} 幅国风设色单兽彩绘及 ${P.scenes.length} 幅设色山川画卷（参考自《山海异兽志·彩图版》《图解山海经》），静态图片独立托管于 <code>shj-img.lightos.wiki</code> 并经本站同域路径 <code>/media/</code> 加速分发。在篇目阅读页可通过顶部「彩图」开关随时显隐。</p>
 <h2 class="sub">更正</h2><p>发现文字、图名或图文对照有误，请到<a href="https://github.com/wisemonkey1990/shanhaijing-site/issues" rel="noopener">GitHub</a>提意见。</p>
 </div>`;
   return layout({ title: '来源与说明 · 山海经', description: '山海经站点的内容来源与说明。', body, path: '/about/', siteUrl: ctx.siteUrl });
