@@ -5,7 +5,7 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* 无痕模式等 */ } },
   };
 
-  // 昼夜、简繁
+  // 昼夜、简繁、今译、郭璞注、彩图
   const isNight = () => root.dataset.theme === 'night' || (root.dataset.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-act]');
@@ -28,16 +28,85 @@
       const on = root.classList.toggle('show-zhu');
       t.setAttribute('aria-pressed', String(on));
       store.set('shj-zhu', on ? 'on' : 'off');
+    } else if (act === 'color') {
+      const off = root.classList.toggle('no-color');
+      t.setAttribute('aria-pressed', String(!off));
+      store.set('shj-color', off ? 'off' : 'on');
+    } else if (act === 'map-toggle') {
+      const sec = document.getElementById('chap-maps');
+      if (!sec) return;
+      const collapsed = sec.classList.toggle('collapsed');
+      t.setAttribute('aria-expanded', String(!collapsed));
+      t.textContent = collapsed ? '展开路线图' : '收起路线图';
     }
   });
   const syncChips = () => {
     const trans = document.querySelector('[data-act="trans"]');
     const zhu = document.querySelector('[data-act="zhu"]');
+    const color = document.querySelector('[data-act="color"]');
     if (trans) trans.setAttribute('aria-pressed', String(!root.classList.contains('no-trans')));
     if (zhu) zhu.setAttribute('aria-pressed', String(root.classList.contains('show-zhu')));
+    if (color) color.setAttribute('aria-pressed', String(!root.classList.contains('no-color')));
     if (root.dataset.script === 't') root.lang = 'zh-Hant';
   };
   syncChips();
+
+  // 篇首考察路线图切换
+  const mapSec = document.getElementById('chap-maps');
+  if (mapSec) {
+    try {
+      const maps = JSON.parse(mapSec.dataset.maps || '[]');
+      const tabs = mapSec.querySelectorAll('.map-tab');
+      const link = mapSec.querySelector('.cm-link');
+      const img = mapSec.querySelector('.cm-img');
+      const capTitle = mapSec.querySelector('.cm-cap-title');
+      const capPeriod = mapSec.querySelector('.cm-cap-period');
+      const capNote = mapSec.querySelector('.cm-cap-note');
+      tabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.mapIdx);
+          const m = maps[idx];
+          if (!m) return;
+          tabs.forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-selected', String(on));
+          });
+          if (link) {
+            link.href = m.full;
+            link.dataset.lightbox = `map-${m.id}`;
+            link.dataset.cap = m.title;
+            link.dataset.sub = `${m.period} · ${m.note}`;
+            link.dataset.full = m.full;
+          }
+          if (img) {
+            img.src = m.full;
+            img.width = m.w;
+            img.height = m.h;
+            img.alt = m.title;
+          }
+          if (capTitle) capTitle.textContent = m.title;
+          if (capPeriod) capPeriod.textContent = m.period;
+          if (capNote) capNote.textContent = m.note;
+        });
+      });
+    } catch { /* 保持默认 */ }
+  }
+
+  // 图鉴详情页：古今对照切换
+  document.querySelectorAll('.compare-box').forEach((box) => {
+    const tabs = box.querySelectorAll('[data-cview]');
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        box.dataset.view = btn.dataset.cview;
+        tabs.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-selected', String(on));
+        });
+      });
+    });
+  });
 
   // 郭璞注：点击展开
   document.addEventListener('click', (e) => {
@@ -50,7 +119,7 @@
     if (e.key === 'Escape') document.querySelectorAll('.zn.open').forEach((n) => n.classList.remove('open'));
   });
 
-  // 灯箱
+  // 灯箱（支持古图、彩绘、宽幅路线图与副标题）
   const dlg = document.getElementById('lightbox');
   if (dlg) {
     const body = dlg.querySelector('.lb-body');
@@ -60,12 +129,20 @@
       e.preventDefault();
       body.textContent = '';
       const fig = document.createElement('figure');
+      if (a.dataset.wide === '1') fig.className = 'lb-wide';
       const img = document.createElement('img');
       img.src = a.dataset.full;
       img.alt = a.dataset.cap || '';
+      if (a.dataset.color === '1') img.className = 'lb-color';
       const cap = document.createElement('figcaption');
       cap.textContent = a.dataset.cap || '';
       fig.append(img, cap);
+      if (a.dataset.sub) {
+        const sub = document.createElement('p');
+        sub.className = 'lb-sub';
+        sub.textContent = a.dataset.sub;
+        fig.append(sub);
+      }
       body.append(fig);
       dlg.showModal();
     });
@@ -94,7 +171,7 @@
       a.href = `/tu/${f.id}/`;
       a.querySelector('img').src = `/img/${f.id}.webp`;
       a.querySelector('img').alt = f.n;
-      daily.querySelector('.eyebrow').textContent = f.k;
+      daily.querySelector('.eyebrow').textContent = f.c ? `${f.k} · 古今对照` : f.k;
       const name = daily.querySelector('.daily-name');
       name.textContent = '';
       const s = document.createElement('span'); s.className = 't-s'; s.textContent = f.n;
@@ -104,25 +181,46 @@
     } catch { /* 保持默认 */ }
   }
 
-  // 图鉴筛选
+  // 图鉴筛选（支持分类、古今对照筛选与拼音搜索）
+  const normPy = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\s]/g, '');
   const grid = document.getElementById('fig-grid');
   if (grid) {
     const chips = document.querySelectorAll('.filters [data-kind]');
+    const cmpBtn = document.querySelector('.filters [data-compare]');
+    const extraGrid = document.getElementById('extra-grid');
     const q = document.getElementById('fig-q');
     const none = document.getElementById('fig-none');
-    let kind = new URLSearchParams(location.search).get('kind') || '';
+    const params = new URLSearchParams(location.search);
+    let kind = params.get('kind') || '';
+    let onlyCompare = params.get('compare') === '1';
     const apply = () => {
       const text = q.value.trim();
+      const qNorm = normPy(text);
       let shown = 0;
       grid.querySelectorAll('.fg-item').forEach((it) => {
-        const ok = (!kind || it.dataset.kind === kind) && (!text || it.dataset.name.includes(text));
+        const name = it.dataset.name || '';
+        const matchText = !text || name.includes(text) || normPy(name).includes(qNorm);
+        const ok = (!kind || it.dataset.kind === kind) && (!onlyCompare || it.dataset.compare === '1') && matchText;
         it.hidden = !ok;
         if (ok) shown++;
       });
-      chips.forEach((c) => c.classList.toggle('on', c.dataset.kind === kind));
+      if (extraGrid) {
+        let extraShown = 0;
+        extraGrid.querySelectorAll('.fg-item').forEach((it) => {
+          const name = it.dataset.name || '';
+          const ok = !onlyCompare && !kind && (!text || name.includes(text) || normPy(name).includes(qNorm));
+          it.hidden = !ok;
+          if (ok) extraShown++;
+        });
+        const extraSec = document.getElementById('color-extra');
+        if (extraSec) extraSec.hidden = extraShown === 0;
+      }
+      chips.forEach((c) => c.classList.toggle('on', !onlyCompare && c.dataset.kind === kind));
+      if (cmpBtn) cmpBtn.classList.toggle('on', onlyCompare);
       none.hidden = shown > 0;
     };
-    chips.forEach((c) => c.addEventListener('click', () => { kind = c.dataset.kind; apply(); }));
+    chips.forEach((c) => c.addEventListener('click', () => { onlyCompare = false; kind = c.dataset.kind; apply(); }));
+    if (cmpBtn) cmpBtn.addEventListener('click', () => { onlyCompare = !onlyCompare; if (onlyCompare) kind = ''; apply(); });
     q.addEventListener('input', apply);
     apply();
   }
@@ -141,6 +239,7 @@
     };
     const run = async () => {
       const term = qEl.value.trim();
+      const termPy = normPy(term);
       out.textContent = '';
       if (!term) return;
       if (!data) data = await (await fetch('/search.json')).json();
@@ -149,7 +248,21 @@
       for (const it of data) {
         if (n >= 60) break;
         if (it.k === 'f') {
-          if (it.s.includes(term) || it.t.includes(term)) { html.push(`<div class="res"><small>${it.kd}</small><a href="/tu/${it.id}/">${esc(it.s)}</a></div>`); n++; }
+          if (it.s.includes(term) || it.t.includes(term)) {
+            html.push(`<div class="res"><small>${it.kd}${it.cmp ? ' · 古今对照' : ''}</small><a href="/tu/${it.id}/">${esc(it.s)}</a></div>`);
+            n++;
+          }
+        } else if (it.k === 'b') {
+          if (it.s.includes(term) || (termPy.length >= 2 && normPy(it.py).includes(termPy))) {
+            const href = it.fid ? `/tu/${it.fid}/` : `/jing/${it.c}/#p${it.i}`;
+            html.push(`<div class="res"><small>国风彩绘 · ${esc(it.ct)}</small><a href="${href}">${esc(it.s)}${it.py ? ` <span class="muted">(${esc(it.py)})</span>` : ''}</a></div>`);
+            n++;
+          }
+        } else if (it.k === 'm') {
+          if (it.s.includes(term) || (it.note && it.note.includes(term))) {
+            html.push(`<div class="res"><small>考察路线图 · ${esc(it.ct)}</small><a href="/jing/${it.c}/#chap-maps">${esc(it.s)} — ${esc(it.note)}</a></div>`);
+            n++;
+          }
         } else {
           const hit = [it.s, it.t, it.y].find((x) => x && x.includes(term));
           if (hit) { html.push(`<div class="res"><small>${esc(it.ct)} 第${it.i}段</small><a href="/jing/${it.c}/#p${it.i}">${snippet(hit, term)}</a></div>`); n++; }
@@ -174,16 +287,13 @@
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
     const clamp = (v) => Math.min(1, Math.max(0, v));
 
-    // 首页：山川视差。英雄区钉住，随滚动推进：日轮升起放大，远山、中山、近山以不同幅度下沉，
-    // 九尾狐与应龙游移，「山 海 经」三字向两侧散开并淡出；只在英雄区可见时更新
     const track = document.querySelector('.hero-track');
     const hero = track?.querySelector('.hero');
-    if (hero && matchMedia('(min-width: 721px)').matches) { // 手机上首页保持静态，不做钉住与视差
+    if (hero && matchMedia('(min-width: 721px)').matches) {
       const layer = (k) => hero.querySelector(`[data-px="${k}"]`);
       const sun = layer('sun'); const far = layer('far'); const mid = layer('mid'); const near = layer('near');
       const b1 = hero.querySelector('.beast.b1'); const b2 = hero.querySelector('.beast.b2');
       const inner = hero.querySelector('.hero-inner');
-      // 山经章节收进英雄区底部，随滚动从下方浮现；放不下（窄屏、矮屏）就留在原处正常滚动
       let rise = null;
       const shan = document.querySelector('[aria-labelledby="h-shan"]');
       if (shan && shan.offsetHeight <= (innerHeight - 68) * 0.84) {
@@ -213,7 +323,6 @@
         if (inner) inner.style.opacity = String(1 - clamp(p * 1.5 - 0.15));
         if (rise) {
           const q = clamp((p - 0.3) / 0.6);
-          // 原位不动：自底部向上渐显，同时由虚化聚焦、由淡变实
           const m = `linear-gradient(to top, #000 ${(q * 135 - 35).toFixed(1)}%, transparent ${(q * 135).toFixed(1)}%)`;
           rise.style.webkitMaskImage = m;
           rise.style.maskImage = m;
@@ -229,8 +338,8 @@
       run();
     }
 
-    // 阅读页：异兽现形。古图自墨晕中显出，随后朱印落下题其名；显完即定格，不再回头
-    const plates = [...document.querySelectorAll('.unit .plate')];
+    // 阅读页：异兽现形（仅作用于清代古图，彩绘直接呈现）
+    const plates = [...document.querySelectorAll('.unit .plate:not(.plate-color)')];
     if (plates.length) {
       document.documentElement.classList.add('px');
       const live = new Set();
@@ -250,7 +359,6 @@
           if (e.isIntersecting) live.add(e.target);
           else {
             live.delete(e.target);
-            // 已在视口上方（如从锚点直接跳到下文）：不再演，直接定格
             if (e.boundingClientRect.top < 0) { e.target.classList.add('shown'); io.unobserve(e.target); }
           }
         }

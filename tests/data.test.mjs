@@ -76,3 +76,38 @@ describe('one translation per paragraph', () => {
     for (const c of book.chapters) for (const u of c.units) expect(u.b - u.a, `${c.n}:${u.a}`).toBe(1);
   });
 });
+
+describe('color media integration', () => {
+  const media = JSON.parse(readFileSync('src/data/color-media.json', 'utf8'));
+  const figIds = new Set(book.figs.map((f) => f.id));
+
+  it('covers all 18 chapters with route maps', () => {
+    const covered = new Set(media.maps.flatMap((m) => m.chapters));
+    expect(covered.size).toBe(18);
+    expect(new Set(media.maps.map((m) => m.id)).size).toBe(media.maps.length);
+  });
+
+  it('maps every color beast to a valid paragraph and optional ancient fig', () => {
+    expect(media.beasts.length).toBeGreaterThan(80);
+    expect(new Set(media.beasts.map((b) => b.id)).size).toBe(media.beasts.length);
+    for (const b of media.beasts) {
+      expect(b.ci, b.id).toBeGreaterThanOrEqual(0);
+      expect(b.ci, b.id).toBeLessThan(book.chapters.length);
+      expect(b.pi, b.id).toBeGreaterThanOrEqual(0);
+      expect(b.pi, b.id).toBeLessThan(book.chapters[b.ci].paras.length);
+      if (b.figId) expect(figIds.has(b.figId), b.id).toBe(true);
+    }
+  });
+
+  it('maps every panoramic color scene to a valid paragraph and ancient figs', () => {
+    expect(media.scenes.length).toBeGreaterThan(60);
+    expect(new Set(media.scenes.map((s) => s.id)).size).toBe(media.scenes.length);
+    for (const s of media.scenes) {
+      expect(s.ci, s.id).toBeGreaterThanOrEqual(0);
+      expect(s.ci, s.id).toBeLessThan(book.chapters.length);
+      expect(s.pi, s.id).toBeGreaterThanOrEqual(0);
+      expect(s.pi, s.id).toBeLessThan(book.chapters[s.ci].paras.length);
+      for (const fid of s.figIds) expect(figIds.has(fid), `${s.id}:${fid}`).toBe(true);
+    }
+  });
+});

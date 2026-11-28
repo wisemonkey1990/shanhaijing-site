@@ -73,7 +73,64 @@ export function prepare(book) {
     if (!figByPara.has(key)) figByPara.set(key, []);
     figByPara.get(key).push(f);
   }
-  return { chapters, figs, figByPara };
+
+  const media = book.media ?? { baseUrl: '', maps: [], beasts: [], scenes: [], sources: {} };
+  const mediaBase = (media.baseUrl ?? '').replace(/\/$/, '');
+  const maps = media.maps ?? [];
+  const beasts = (media.beasts ?? []).map((b) => ({
+    ...b,
+    chapName: chapters[b.ci]?.name_s ?? '',
+    chapNum: (b.ci ?? 0) + 1,
+  }));
+  const scenes = (media.scenes ?? []).map((s) => ({
+    ...s,
+    chapName: chapters[s.ci]?.name_s ?? '',
+    chapNum: (s.ci ?? 0) + 1,
+  }));
+
+  const mapsByChap = new Map();
+  for (const m of maps) {
+    for (const ci of m.chapters ?? []) {
+      if (!mapsByChap.has(ci)) mapsByChap.set(ci, []);
+      mapsByChap.get(ci).push(m);
+    }
+  }
+  const beastsByPara = new Map();
+  const compareByFig = new Map();
+  const addCompare = (fid, kind, item) => {
+    if (!compareByFig.has(fid)) compareByFig.set(fid, { beasts: [], scenes: [] });
+    compareByFig.get(fid)[kind].push(item);
+  };
+  for (const b of beasts) {
+    const key = `${b.ci}:${b.pi}`;
+    if (!beastsByPara.has(key)) beastsByPara.set(key, []);
+    beastsByPara.get(key).push(b);
+    if (b.figId) addCompare(b.figId, 'beasts', b);
+  }
+  const scenesByPara = new Map();
+  for (const s of scenes) {
+    const key = `${s.ci}:${s.pi}`;
+    if (!scenesByPara.has(key)) scenesByPara.set(key, []);
+    scenesByPara.get(key).push(s);
+    for (const fid of s.figIds ?? []) addCompare(fid, 'scenes', s);
+  }
+  const unpairedBeasts = beasts.filter((b) => !b.figId);
+
+  return {
+    chapters,
+    figs,
+    figByPara,
+    mediaBase,
+    mediaSources: media.sources ?? {},
+    maps,
+    beasts,
+    scenes,
+    mapsByChap,
+    beastsByPara,
+    scenesByPara,
+    compareByFig,
+    unpairedBeasts,
+  };
 }
 
 const NAV = [
@@ -126,7 +183,8 @@ ${fontFaces(path)}
 try{var d=document.documentElement,t=localStorage.getItem('shj-theme'),s=localStorage.getItem('shj-script');
 if(t)d.dataset.theme=t;if(s)d.dataset.script=s;
 if(localStorage.getItem('shj-trans')==='off')d.classList.add('no-trans');
-if(localStorage.getItem('shj-zhu')==='on')d.classList.add('show-zhu');}catch(e){}
+if(localStorage.getItem('shj-zhu')==='on')d.classList.add('show-zhu');
+if(localStorage.getItem('shj-color')==='off')d.classList.add('no-color');}catch(e){}
 </script>
 </head>
 <body class="${esc(bodyClass)}">
@@ -147,7 +205,7 @@ ${body}
 <footer class="site-foot">
   <div class="foot-inner">
     <p class="foot-title">山海经</p>
-    <p>原文取自<a href="${SOURCES.text.url}" rel="noopener">维基文库</a>，今译取自<a href="${SOURCES.trans.url}" rel="noopener">国学梦</a>，配图取自清代吴任臣《增补绘像山海经广注》（公版）。</p>
+    <p>原文取自<a href="${SOURCES.text.url}" rel="noopener">维基文库</a>，今译取自<a href="${SOURCES.trans.url}" rel="noopener">国学梦</a>，古图取自清代吴任臣《增补绘像山海经广注》（公版），彩绘与路线图托管于独立图库域。</p>
     <p><a href="/about/">来源与说明</a> · <a href="/shu/">延伸书目</a> · <a href="https://github.com/wisemonkey1990/shanhaijing-site" rel="noopener">源码</a></p>
   </div>
 </footer>
@@ -167,11 +225,17 @@ function plate(f, { size = 'thumb', eager = false, sizes = '' } = {}) {
   return `<img src="${src}"${set} width="${w}" height="${h}" ${load} decoding="async" alt="${esc(alt)}">`;
 }
 
-function figCard(f, eager = false) {
-  return `<a class="card-fig" href="${figPath(f.id)}" data-kind="${esc(f.kind)}">
-  <span class="cf-img">${plate(f, { eager })}</span>
+function mediaUrl(P, kind, id, thumb = false) {
+  const dir = thumb ? `${kind}-thumb` : kind;
+  return `${P.mediaBase}/${dir}/${id}.webp`;
+}
+
+function figCard(P, f, eager = false) {
+  const hasCompare = P.compareByFig.has(f.id);
+  return `<a class="card-fig${hasCompare ? ' has-compare' : ''}" href="${figPath(f.id)}" data-kind="${esc(f.kind)}">
+  <span class="cf-img">${plate(f, { eager })}${hasCompare ? '<span class="cf-badge" aria-label="含现代彩绘对照">彩</span>' : ''}</span>
   <span class="cf-name">${f.name_t ? dual(f.name_t, f.name_s) : '未识名'}</span>
-  <span class="cf-kind">${f.kindLabel}</span>
+  <span class="cf-kind">${f.kindLabel}${hasCompare ? ' · 对照' : ''}</span>
 </a>`;
 }
 
@@ -188,15 +252,17 @@ export function homePage(P, ctx) {
   const hai = chapters.filter((c) => c.group === '海经');
   const chapCard = (c) => {
     const nFig = figs.filter((f) => f.ci === c.n - 1).length;
+    const nMap = (P.mapsByChap.get(c.n - 1) ?? []).length;
     const cover = figs.find((f) => f.id === COVERS[c.n]);
     return `<a class="scroll-card${cover ? ' has-cover' : ''}" href="${chapterPath(c.n)}">
   <span class="sc-no">${['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八'][c.n]}</span>
   <span class="sc-name">${dual(c.name_t, c.name_s)}</span>
   ${cover ? `<span class="sc-cover"><img src="/cover/${cover.id}.webp" width="240" height="300" loading="lazy" decoding="async" alt="${esc(cover.name_s)}"></span>` : ''}
-  <span class="sc-meta">${c.paras.length} 段${nFig ? ` · ${nFig} 图` : ''}</span>
+  <span class="sc-meta">${c.paras.length} 段${nFig ? ` · ${nFig} 图` : ''}${nMap ? ` · 舆图` : ''}</span>
 </a>`;
   };
   const today = named[0];
+  const compareCount = P.compareByFig.size;
   const body = `
 <div class="hero-track">
 <section class="hero" aria-label="山海经">
@@ -230,7 +296,7 @@ export function homePage(P, ctx) {
   </div>
   <div class="hero-inner">
     <h1 class="hero-title" aria-label="山海经"><span>山</span><span>海</span><span>经</span></h1>
-    <p class="hero-sub">山经五篇，海经十三篇<br>原文·今译·古图·延伸书目</p>
+    <p class="hero-sub">山经五篇，海经十三篇<br>原文·今译·古图·彩绘·路线图</p>
     <p class="hero-cta"><a class="btn primary" href="/jing/1/">入卷 · 南山经</a><a class="btn" href="/tu/">看图鉴</a></p>
   </div>
   <p class="hero-credit" aria-hidden="true">图：清·吴任臣《增补绘像山海经广注》</p>
@@ -238,7 +304,7 @@ export function homePage(P, ctx) {
 </div>
 
 <section class="wrap block" aria-labelledby="h-shan">
-  <header class="block-head"><h2 id="h-shan">山经 <small>五篇</small></h2><p>以山为纲：自南而西，由北而东，终于中央，一山一山地走下去。</p></header>
+  <header class="block-head"><h2 id="h-shan">山经 <small>五篇</small></h2><p>以山为纲：自南而西，由北而东，终于中央，一山一山地走下去，每经均附考察路线全图。</p></header>
   <div class="scroll-grid">${shan.map(chapCard).join('')}</div>
 </section>
 <section class="wrap block" aria-labelledby="h-hai">
@@ -247,17 +313,17 @@ export function homePage(P, ctx) {
 </section>
 
 <section class="wrap block" aria-labelledby="h-tu">
-  <header class="block-head"><h2 id="h-tu">图鉴 <small>${figs.length} 幅古图</small></h2><p>左图右史。以下为清人吴任臣《增补绘像山海经广注》所附绘像。</p></header>
-  <div class="kind-row">${KINDS.map((k) => `<a class="kind-pill" href="/tu/?kind=${encodeURIComponent(k.key)}"><b>${k.label}</b><span>${figs.filter((f) => f.kind === k.key).length}</span></a>`).join('')}</div>
-  <div class="fig-strip" role="list">${named.slice(0, 14).map((f) => `<div role="listitem">${figCard(f)}</div>`).join('')}</div>
+  <header class="block-head"><h2 id="h-tu">图鉴 <small>${figs.length} 古图 · ${compareCount} 古今对照</small></h2><p>左图右史。清代吴任臣木刻绘像与现代国风彩绘古今对读，另补录 ${P.unpairedBeasts.length} 幅彩绘异兽与 ${P.maps.length} 幅山海路线图。</p></header>
+  <div class="kind-row">${KINDS.map((k) => `<a class="kind-pill" href="/tu/?kind=${encodeURIComponent(k.key)}"><b>${k.label}</b><span>${figs.filter((f) => f.kind === k.key).length}</span></a>`).join('')}${compareCount ? `<a class="kind-pill kind-pill-color" href="/tu/?compare=1"><b>古今对照</b><span>${compareCount}</span></a>` : ''}</div>
+  <div class="fig-strip" role="list">${named.slice(0, 14).map((f) => `<div role="listitem">${figCard(P, f)}</div>`).join('')}</div>
   <p class="more"><a href="/tu/">浏览全部图鉴 →</a></p>
 </section>
 
 <section class="wrap block daily" aria-labelledby="h-day">
   <header class="block-head"><h2 id="h-day">今日一图</h2></header>
-  <div class="daily-card" id="daily" data-figs='${esc(JSON.stringify(named.map((f) => ({ id: f.id, n: f.name_s, nt: f.name_t, k: f.kindLabel }))))}'>
+  <div class="daily-card" id="daily" data-figs='${esc(JSON.stringify(named.map((f) => ({ id: f.id, n: f.name_s, nt: f.name_t, k: f.kindLabel, c: P.compareByFig.has(f.id) ? 1 : 0 }))))}'>
     <a class="daily-img" href="${figPath(today.id)}"><img src="/img/${today.id}.webp" width="${today.w}" height="${today.h}" alt="${esc(today.name_s)}" decoding="async"></a>
-    <div class="daily-text"><p class="eyebrow">${today.kindLabel}</p><p class="daily-name">${dual(today.name_t, today.name_s)}</p><a href="${figPath(today.id)}">读原文 →</a></div>
+    <div class="daily-text"><p class="eyebrow">${today.kindLabel}${P.compareByFig.has(today.id) ? ' · 古今对照' : ''}</p><p class="daily-name">${dual(today.name_t, today.name_s)}</p><a href="${figPath(today.id)}">读原文 →</a></div>
   </div>
 </section>
 
@@ -266,8 +332,8 @@ export function homePage(P, ctx) {
   <p><a class="btn" href="/shu/">打开书目</a></p>
 </section>`;
   return layout({
-    title: '山海经 · 原文 今译 古图',
-    description: '《山海经》全文：山经五篇、海经十三篇，附今译、清代绘像古图与延伸书目。',
+    title: '山海经 · 原文 今译 古图 彩绘',
+    description: '《山海经》全文：山经五篇、海经十三篇，附今译、清代绘像古图、现代国风彩绘古今对照与考察路线图。',
     body,
     path: '/',
     siteUrl: ctx.siteUrl,
@@ -278,13 +344,60 @@ export function homePage(P, ctx) {
 export function chapterIndexPage(P, ctx) {
   const { chapters, figs } = P;
   const group = (g) => chapters.filter((c) => c.group === g);
-  const row = (c) => `<li><a href="${chapterPath(c.n)}"><span class="ci-no">${c.n}</span><span class="ci-name">${dual(c.name_t, c.name_s)}</span><span class="ci-secs">${c.heads_t.filter((h) => !/註釋/.test(h)).length > 1 ? c.heads_t.filter((h) => !/註釋/.test(h)).map((h) => dual(h)).join(' · ') : ''}</span><span class="ci-meta">${c.paras.length} 段 · ${figs.filter((f) => f.ci === c.n - 1).length} 图</span></a></li>`;
-  const body = `<div class="wrap page-head"><p class="eyebrow">目录</p><h1>篇目</h1><p class="lede">《山海经》十八篇：山经（五藏山经）五篇，海经十三篇。</p></div>
+  const row = (c) => {
+    const idx = c.n - 1;
+    const nFig = figs.filter((f) => f.ci === idx).length;
+    const nBeast = P.beasts.filter((b) => b.ci === idx).length;
+    const nMap = (P.mapsByChap.get(idx) ?? []).length;
+    return `<li><a href="${chapterPath(c.n)}"><span class="ci-no">${c.n}</span><span class="ci-name">${dual(c.name_t, c.name_s)}</span><span class="ci-secs">${c.heads_t.filter((h) => !/註釋/.test(h)).length > 1 ? c.heads_t.filter((h) => !/註釋/.test(h)).map((h) => dual(h)).join(' · ') : ''}</span><span class="ci-meta">${c.paras.length} 段 · ${nFig} 古图${nBeast ? ` · ${nBeast} 彩绘` : ''}${nMap ? ` · ${nMap} 舆图` : ''}</span></a></li>`;
+  };
+  const body = `<div class="wrap page-head"><p class="eyebrow">目录</p><h1>篇目</h1><p class="lede">《山海经》十八篇：山经（五藏山经）五篇，海经十三篇，每篇均配考察路线图与古今图版。</p></div>
 <div class="wrap two-col">
 <section><h2 class="sub">山经</h2><ol class="ci-list">${group('山经').map(row).join('')}</ol></section>
 <section><h2 class="sub">海经</h2><ol class="ci-list">${group('海经').map(row).join('')}</ol></section>
 </div>`;
   return layout({ title: '篇目 · 山海经', description: '山海经十八篇目录。', body, path: '/jing/', siteUrl: ctx.siteUrl });
+}
+
+function renderChapterMaps(P, chapMaps) {
+  if (!chapMaps.length) return '';
+  const first = chapMaps[0];
+  const tabs = chapMaps.length > 1
+    ? `<div class="map-tabs" role="tablist" aria-label="本篇路线图切换">${chapMaps.map((m, i) => `<button type="button" class="chip map-tab${i === 0 ? ' on' : ''}" role="tab" aria-selected="${i === 0 ? 'true' : 'false'}" data-map-idx="${i}">${esc(m.title.replace(/路线图$/, ''))}</button>`).join('')}</div>`
+    : '';
+  const payload = chapMaps.map((m) => ({
+    id: m.id,
+    title: m.title,
+    period: m.period,
+    note: m.note,
+    full: mediaUrl(P, 'map', m.id, false),
+    thumb: mediaUrl(P, 'map', m.id, true),
+    w: m.w,
+    h: m.h,
+  }));
+  return `<section class="wrap chap-maps" id="chap-maps" aria-labelledby="h-chap-map" data-maps='${esc(JSON.stringify(payload))}'>
+  <div class="cm-head">
+    <div class="cm-title-wrap">
+      <p class="eyebrow">舆图考据</p>
+      <h2 id="h-chap-map" class="sub">本篇考察路线图 <small>${chapMaps.length > 1 ? `共 ${chapMaps.length} 幅 · 跨页全景` : '跨页全景'}</small></h2>
+    </div>
+    <button type="button" class="chip map-toggle" data-act="map-toggle" aria-expanded="true">收起路线图</button>
+  </div>
+  <div class="cm-body">
+    ${tabs}
+    <figure class="cm-stage">
+      <a class="cm-link" href="${esc(mediaUrl(P, 'map', first.id, false))}" data-lightbox="map-${first.id}" data-cap="${esc(first.title)}" data-sub="${esc(`${first.period} · ${first.note}`)}" data-full="${esc(mediaUrl(P, 'map', first.id, false))}" data-wide="1" data-color="1">
+        <img class="cm-img" src="${esc(mediaUrl(P, 'map', first.id, false))}" width="${first.w}" height="${first.h}" loading="lazy" decoding="async" alt="${esc(first.title)}">
+        <span class="cm-zoom">点击放大全景</span>
+      </a>
+      <figcaption class="cm-cap">
+        <strong class="cm-cap-title">${esc(first.title)}</strong>
+        <span class="cm-cap-period">${esc(first.period)}</span>
+        <span class="cm-cap-note">${esc(first.note)}</span>
+      </figcaption>
+    </figure>
+  </div>
+</section>`;
 }
 
 export function chapterPage(P, ctx, c) {
@@ -295,9 +408,15 @@ export function chapterPage(P, ctx, c) {
   const secTitles = c.heads_t.filter((h) => !/註釋|注释/.test(h));
   const secsS = c.heads_s.filter((h) => !/註釋|注释/.test(h));
   const figCount = figs.filter((f) => f.ci === idx).length;
+  const chapMaps = P.mapsByChap.get(idx) ?? [];
+  const chapBeasts = P.beasts.filter((b) => b.ci === idx);
+  const chapScenes = P.scenes.filter((s) => s.ci === idx);
+
   const unitHtml = c.units.map((u, ui) => {
     let orig = '';
     const unitFigs = [];
+    const unitBeasts = [];
+    const unitScenes = [];
     for (let i = u.a; i < u.b; i++) {
       const p = c.paras[i];
       const prevSec = i > 0 ? c.paras[i - 1].sec : null;
@@ -306,32 +425,63 @@ export function chapterPage(P, ctx, c) {
       }
       orig += `<p class="yuan" id="p${i + 1}">${renderPara(p)}</p>`;
       for (const f of figByPara.get(`${idx}:${i}`) ?? []) unitFigs.push(f);
+      for (const b of P.beastsByPara.get(`${idx}:${i}`) ?? []) unitBeasts.push(b);
+      for (const s of P.scenesByPara.get(`${idx}:${i}`) ?? []) unitScenes.push(s);
     }
-    const plates = unitFigs.length
-      ? `<div class="plates">${unitFigs.map((f) => `<figure class="plate"><a href="${figPath(f.id)}" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-full="/img/${f.id}.webp">${plate(f)}${f.name_t ? `<span class="seal" aria-hidden="true">${dual(f.name_t, f.name_s)}</span>` : ''}</a><figcaption>${f.name_t ? dual(f.name_t, f.name_s) : '古图'}<small>${f.kindLabel}</small></figcaption></figure>`).join('')}</div>`
+
+    const ancientHtml = unitFigs.map((f) => `<figure class="plate"><a href="${figPath(f.id)}" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-sub="清·吴任臣《增补绘像山海经广注》" data-full="/img/${f.id}.webp">${plate(f)}${f.name_t ? `<span class="seal" aria-hidden="true">${dual(f.name_t, f.name_s)}</span>` : ''}</a><figcaption>${f.name_t ? dual(f.name_t, f.name_s) : '古图'}<small>${f.kindLabel}${P.compareByFig.has(f.id) ? ` · <a href="${figPath(f.id)}">对照</a>` : ''}</small></figcaption></figure>`).join('');
+
+    const colorBeastHtml = unitBeasts.map((b) => {
+      const full = mediaUrl(P, 'beast', b.id, false);
+      const thumb = mediaUrl(P, 'beast', b.id, true);
+      const sub = `${b.pinyin ? `${b.pinyin} · ` : ''}《山海异兽志》国风彩绘${b.desc ? ` — ${b.desc}` : ''}`;
+      return `<figure class="plate plate-color"><a href="${esc(full)}" data-lightbox="${b.id}" data-cap="${esc(b.name)}" data-sub="${esc(sub)}" data-full="${esc(full)}" data-color="1"><img class="color-img" src="${esc(thumb)}" width="360" height="${Math.round((b.h * 360) / b.w)}" loading="lazy" decoding="async" alt="${esc(b.name)}（现代国风彩绘）"><span class="color-tag" aria-hidden="true">彩</span></a><figcaption>${esc(b.name)}<small>${b.pinyin ? esc(b.pinyin) : '彩绘'}${b.figId ? ` · <a href="${figPath(b.figId)}">古今对照</a>` : ''}</small></figcaption></figure>`;
+    }).join('');
+
+    const plates = (ancientHtml || colorBeastHtml)
+      ? `<div class="plates">${ancientHtml}${colorBeastHtml}</div>`
       : '';
+
+    const scenesHtml = unitScenes.length
+      ? `<div class="scene-list">${unitScenes.map((s) => {
+        const full = mediaUrl(P, 'scene', s.id, false);
+        const thumb = mediaUrl(P, 'scene', s.id, true);
+        return `<figure class="scene-band"><a href="${esc(full)}" data-lightbox="${s.id}" data-cap="${esc(s.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${s.caption}`)}" data-full="${esc(full)}" data-wide="1" data-color="1"><img class="color-img" src="${esc(thumb)}" width="420" height="${Math.round((s.h * 420) / s.w)}" loading="lazy" decoding="async" alt="${esc(s.title)}"></a><figcaption><span class="sb-eyebrow">设色画卷</span><strong>${esc(s.title)}</strong><p>${esc(s.caption)}</p></figcaption></figure>`;
+      }).join('')}</div>`
+      : '';
+
     const trans = u.tr
       ? `<div class="jinyi${u.trSite ? ' site' : ''}"><span class="tag">${u.trSite ? '今译 · 本站补译' : '今译'}</span><p>${esc(u.tr)}</p></div>`
       : `<div class="jinyi empty"><span class="tag">今译</span><p>这一段暂时没有今译。</p></div>`;
-    return `<article class="unit" id="u${ui + 1}"><div class="u-yuan">${orig}${plates}</div>${trans}</article>`;
+    return `<article class="unit" id="u${ui + 1}"><div class="u-yuan">${orig}${plates}${scenesHtml}</div>${trans}</article>`;
   }).join('\n');
+
   const toc = secTitles.length > 1
     ? `<nav class="sec-toc" aria-label="本篇分节">${secTitles.map((h, i) => `<a href="#sec-${i}">${dual(h, secsS[i])}</a>`).join('')}</nav>`
     : '';
+  const metaParts = [
+    `${c.paras.length} 段原文`,
+    figCount ? `${figCount} 幅古图` : '',
+    chapBeasts.length ? `${chapBeasts.length} 幅彩绘` : '',
+    chapScenes.length ? `${chapScenes.length} 幅画卷` : '',
+    chapMaps.length ? `${chapMaps.length} 幅路线图` : '',
+  ].filter(Boolean);
   const body = `
 <div class="progress" aria-hidden="true"><i></i></div>
 <header class="chap-head">
   <div class="wrap">
     <p class="eyebrow">${c.group} · 第 ${c.n} 篇</p>
     <h1 class="chap-title">${dual(c.name_t, c.name_s)}</h1>
-    <p class="chap-meta">${c.paras.length} 段原文${figCount ? ` · ${figCount} 幅古图` : ''}</p>
+    <p class="chap-meta">${metaParts.join(' · ')}</p>
     ${toc}
     <div class="read-tools" role="group" aria-label="阅读设置">
       <button type="button" class="chip" data-act="trans" aria-pressed="true">今译</button>
       <button type="button" class="chip" data-act="zhu" aria-pressed="false">郭璞注</button>
+      <button type="button" class="chip" data-act="color" aria-pressed="true">彩图</button>
     </div>
   </div>
 </header>
+${renderChapterMaps(P, chapMaps)}
 <div class="wrap reading">
 ${unitHtml}
 </div>
@@ -346,7 +496,7 @@ ${unitHtml}
 </section>`;
   return layout({
     title: `${c.name_s} · 山海经`,
-    description: `《山海经·${c.name_s}》原文、今译与古图。`,
+    description: `《山海经·${c.name_s}》原文、今译、考察路线图与古今图版。`,
     body,
     path: chapterPath(c.n),
     siteUrl: ctx.siteUrl,
@@ -356,24 +506,61 @@ ${unitHtml}
 
 export function bestiaryPage(P, ctx) {
   const { figs } = P;
-  const body = `<div class="wrap page-head"><p class="eyebrow">左图右史</p><h1>图鉴</h1><p class="lede">${figs.length} 幅清代绘像，按神怪、异域、异兽、奇禽、鳞介分类，点开可读对应原文。</p></div>
+  const compareCount = P.compareByFig.size;
+  const extraHtml = P.unpairedBeasts.length
+    ? `<section class="block color-extra" id="color-extra" aria-labelledby="h-extra">
+  <header class="block-head"><h2 id="h-extra">国风彩绘补遗 <small>${P.unpairedBeasts.length} 幅</small></h2><p>《山海经》原文有载而清代吴任臣本未绘的经典神兽，取自《山海异兽志》国风彩绘，点开赏大图或直达原文。</p></header>
+  <div class="fig-grid" id="extra-grid">
+    ${P.unpairedBeasts.map((b) => {
+      const full = mediaUrl(P, 'beast', b.id, false);
+      const thumb = mediaUrl(P, 'beast', b.id, true);
+      const sub = `${b.pinyin ? `${b.pinyin} · ` : ''}出自《${b.chapName}》 — ${b.desc}`;
+      return `<div class="fg-item fg-extra" data-name="${esc(b.name + ' ' + b.pinyin + ' ' + b.chapName)}">
+        <div class="card-fig card-fig-color">
+          <a class="cf-img cf-img-color" href="${esc(full)}" data-lightbox="${b.id}" data-cap="${esc(b.name)}" data-sub="${esc(sub)}" data-full="${esc(full)}" data-color="1">
+            <img class="color-img" src="${esc(thumb)}" width="360" height="${Math.round((b.h * 360) / b.w)}" loading="lazy" decoding="async" alt="${esc(b.name)}（国风彩绘）">
+            <span class="cf-badge">彩</span>
+          </a>
+          <span class="cf-name">${esc(b.name)}</span>
+          <span class="cf-py">${esc(b.pinyin || '')}</span>
+          <a class="cf-kind cf-src" href="${chapterPath(b.chapNum)}#p${b.pi + 1}">${esc(b.chapName)} →</a>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>
+</section>`
+    : '';
+
+  const body = `<div class="wrap page-head"><p class="eyebrow">左图右史</p><h1>图鉴</h1><p class="lede">${figs.length} 幅清代绘像（其中 ${compareCount} 幅附现代彩绘古今对照），另收 ${P.unpairedBeasts.length} 幅国风彩绘补遗，点开可读对应原文。</p></div>
 <div class="wrap">
   <div class="filters" role="group" aria-label="分类筛选">
     <button type="button" class="chip on" data-kind="">全部</button>
     ${KINDS.map((k) => `<button type="button" class="chip" data-kind="${esc(k.key)}">${k.label}</button>`).join('')}
-    <input id="fig-q" type="search" placeholder="按名称筛选" aria-label="按名称筛选" autocomplete="off">
+    ${compareCount ? `<button type="button" class="chip chip-compare" data-compare="1">古今对照 (${compareCount})</button>` : ''}
+    <input id="fig-q" type="search" placeholder="按名称或拼音筛选" aria-label="按名称或拼音筛选" autocomplete="off">
   </div>
   <div class="fig-grid" id="fig-grid">
-    ${figs.map((f, i) => `<div class="fg-item" data-kind="${esc(f.kind)}" data-name="${esc((f.name_s ?? '') + (f.name_t ?? ''))}">${figCard(f, i < 6)}</div>`).join('')}
+    ${figs.map((f, i) => {
+      const cmp = P.compareByFig.get(f.id);
+      const py = cmp?.beasts?.[0]?.pinyin ?? '';
+      return `<div class="fg-item" data-kind="${esc(f.kind)}" data-compare="${cmp ? '1' : '0'}" data-name="${esc((f.name_s ?? '') + (f.name_t ?? '') + ' ' + py)}">${figCard(P, f, i < 6)}</div>`;
+    }).join('')}
   </div>
   <p class="muted" id="fig-none" hidden>没有找到匹配的图。</p>
+  ${extraHtml}
 </div>`;
-  return layout({ title: '图鉴 · 山海经', description: '山海经古图图鉴：神怪、异域、异兽、奇禽、鳞介。', body, path: '/tu/', siteUrl: ctx.siteUrl });
+  return layout({ title: '图鉴 · 山海经', description: '山海经古今图鉴：清代绘像、现代国风彩绘对照与彩绘补遗。', body, path: '/tu/', siteUrl: ctx.siteUrl });
 }
 
 export function figurePage(P, ctx, f) {
   const { chapters, figs } = P;
   const c = f.ci != null ? chapters[f.ci] : null;
+  const cmp = P.compareByFig.get(f.id);
+  const primaryBeast = cmp?.beasts?.[0] ?? null;
+  const primaryScene = cmp?.scenes?.[0] ?? null;
+  const hasCompare = Boolean(primaryBeast || primaryScene);
+  const pinyin = primaryBeast?.pinyin ?? '';
+
   let passage;
   if (c) {
     const u = c.units.find((x) => f.pi >= x.a && f.pi < x.b);
@@ -381,33 +568,88 @@ export function figurePage(P, ctx, f) {
     passage = `<section class="passage"><h2 class="sub">原文 <small>${dual(c.name_t, c.name_s)}</small></h2>
 <p class="yuan">${renderPara(p)}</p>
 ${u?.tr ? `<div class="jinyi"><span class="tag">${u.trSite ? '今译 · 本站补译' : '今译'}</span><p>${esc(u.tr)}</p></div>` : ''}
+${primaryBeast?.desc ? `<div class="color-note"><span class="tag tag-color">彩绘形貌</span><p>${esc(primaryBeast.desc)}</p></div>` : ''}
 <p><a class="btn" href="${chapterPath(c.n)}#p${f.pi + 1}">在「${dual(c.name_t, c.name_s)}」中阅读 →</a></p></section>`;
   } else {
     passage = `<section class="passage"><h2 class="sub">原文</h2><p class="muted">这幅图的题名与正文的写法略有出入，暂未找到对应的原文段落。图上自带的题记（名称、形貌、所出之山）可直接参看。</p></section>`;
   }
+
+  let visualBlock;
+  if (hasCompare) {
+    const colorItem = primaryBeast
+      ? {
+        kind: 'beast',
+        id: primaryBeast.id,
+        full: mediaUrl(P, 'beast', primaryBeast.id, false),
+        w: primaryBeast.w,
+        h: primaryBeast.h,
+        cap: `${primaryBeast.name}（现代国风彩绘）`,
+        sub: `${primaryBeast.pinyin ? `${primaryBeast.pinyin} · ` : ''}《山海异兽志》彩绘 — ${primaryBeast.desc}`,
+        credit: '现代·毛豆《山海异兽志》国风彩绘',
+        wide: false,
+      }
+      : {
+        kind: 'scene',
+        id: primaryScene.id,
+        full: mediaUrl(P, 'scene', primaryScene.id, false),
+        w: primaryScene.w,
+        h: primaryScene.h,
+        cap: primaryScene.title,
+        sub: `《图解山海经》设色画卷 — ${primaryScene.caption}`,
+        credit: `《图解山海经》设色画卷 · ${primaryScene.title}`,
+        wide: true,
+      };
+    const extraSceneHtml = primaryBeast && primaryScene
+      ? `<figure class="fig-scene-extra"><a href="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-lightbox="${primaryScene.id}" data-cap="${esc(primaryScene.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${primaryScene.caption}`)}" data-full="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-wide="1" data-color="1"><img class="color-img" src="${esc(mediaUrl(P, 'scene', primaryScene.id, true))}" width="420" height="${Math.round((primaryScene.h * 420) / primaryScene.w)}" loading="lazy" decoding="async" alt="${esc(primaryScene.title)}"></a><figcaption>同卷设色画卷：${esc(primaryScene.title)}</figcaption></figure>`
+      : '';
+
+    visualBlock = `<div class="compare-box" data-view="both">
+      <div class="compare-tabs" role="tablist" aria-label="古今图版切换">
+        <button type="button" class="chip on" data-cview="both" role="tab" aria-selected="true">古今对照</button>
+        <button type="button" class="chip" data-cview="ancient" role="tab" aria-selected="false">清代古图</button>
+        <button type="button" class="chip" data-cview="modern" role="tab" aria-selected="false">${primaryBeast ? '现代彩绘' : '设色画卷'}</button>
+      </div>
+      <div class="compare-stage">
+        <figure class="fig-big fig-ancient">
+          <a href="/img/${f.id}.webp" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-sub="清·吴任臣《增补绘像山海经广注》" data-full="/img/${f.id}.webp">${plate(f, { size: 'full', eager: true, sizes: '(max-width: 380px) 360px, 600px' })}</a>
+          <figcaption>清·吴任臣《增补绘像山海经广注》</figcaption>
+        </figure>
+        <figure class="fig-big fig-modern">
+          <a href="${esc(colorItem.full)}" data-lightbox="${colorItem.id}" data-cap="${esc(colorItem.cap)}" data-sub="${esc(colorItem.sub)}" data-full="${esc(colorItem.full)}" data-color="1"${colorItem.wide ? ' data-wide="1"' : ''}>
+            <img class="color-img" src="${esc(colorItem.full)}" width="${colorItem.w}" height="${colorItem.h}" fetchpriority="high" decoding="async" alt="${esc(colorItem.cap)}">
+          </a>
+          <figcaption>${esc(colorItem.credit)}</figcaption>
+        </figure>
+      </div>
+      ${extraSceneHtml}
+    </div>`;
+  } else {
+    visualBlock = `<figure class="fig-big"><a href="/img/${f.id}.webp" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-sub="清·吴任臣《增补绘像山海经广注》" data-full="/img/${f.id}.webp">${plate(f, { size: 'full', eager: true, sizes: '(max-width: 380px) 360px, 600px' })}</a>
+      <figcaption>清·吴任臣《增补绘像山海经广注》卷首绘像</figcaption></figure>`;
+  }
+
   const same = figs.filter((x) => x.id !== f.id && ((c && x.ci === f.ci) || (!c && x.kind === f.kind))).slice(0, 8);
   const idx = figs.findIndex((x) => x.id === f.id);
   const prev = figs[idx - 1];
   const next = figs[idx + 1];
   const body = `<div class="wrap fig-page">
-  <nav class="crumb" aria-label="面包屑"><a href="/tu/">图鉴</a> · <a href="/tu/?kind=${encodeURIComponent(f.kind)}">${f.kindLabel}</a></nav>
-  <div class="fig-layout">
-    <figure class="fig-big"><a href="/img/${f.id}.webp" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-full="/img/${f.id}.webp">${plate(f, { size: 'full', eager: true, sizes: '(max-width: 380px) 360px, 600px' })}</a>
-      <figcaption>清·吴任臣《增补绘像山海经广注》卷首绘像</figcaption></figure>
+  <nav class="crumb" aria-label="面包屑"><a href="/tu/">图鉴</a> · <a href="/tu/?kind=${encodeURIComponent(f.kind)}">${f.kindLabel}</a>${hasCompare ? ' · 古今对照' : ''}</nav>
+  <div class="fig-layout${hasCompare ? ' has-compare' : ''}">
+    ${visualBlock}
     <div class="fig-info">
-      <p class="eyebrow">${f.kindLabel}</p>
-      <h1>${f.name_t ? dual(f.name_t, f.name_s) : '古图（未识名）'}</h1>
+      <p class="eyebrow">${f.kindLabel}${hasCompare ? ' · 古今对照' : ''}</p>
+      <h1>${f.name_t ? dual(f.name_t, f.name_s) : '古图（未识名）'}${pinyin ? `<span class="fig-py">${esc(pinyin)}</span>` : ''}</h1>
       ${passage}
     </div>
   </div>
-  ${same.length ? `<section class="block"><h2 class="sub">${c ? `同在「${dual(c.name_t, c.name_s)}」` : '同类'}</h2><div class="fig-strip">${same.map((x) => `<div>${figCard(x)}</div>`).join('')}</div></section>` : ''}
+  ${same.length ? `<section class="block"><h2 class="sub">${c ? `同在「${dual(c.name_t, c.name_s)}」` : '同类'}</h2><div class="fig-strip">${same.map((x) => `<div>${figCard(P, x)}</div>`).join('')}</div></section>` : ''}
   <nav class="chap-nav" aria-label="上一幅下一幅">
     ${prev ? `<a class="prev" href="${figPath(prev.id)}"><small>上一幅</small>${dual(prev.label)}</a>` : '<span></span>'}
     ${next ? `<a class="next" href="${figPath(next.id)}"><small>下一幅</small>${dual(next.label)}</a>` : '<span></span>'}
   </nav>
 </div>`;
   const title = f.name_t ? `${f.name_s} · 山海经图鉴` : `古图 · 山海经图鉴`;
-  return layout({ title, description: f.name_t ? `山海经「${f.name_s}」古图与原文。` : '山海经古图。', body, path: figPath(f.id), siteUrl: ctx.siteUrl, ogImage: `/img/${f.id}.webp` });
+  return layout({ title, description: f.name_t ? `山海经「${f.name_s}」古图、现代彩绘对照与原文。` : '山海经古图。', body, path: figPath(f.id), siteUrl: ctx.siteUrl, ogImage: `/img/${f.id}.webp` });
 }
 
 export function booksPage(P, ctx, books) {
@@ -421,10 +663,10 @@ ${books.groups.map((g) => `<section class="block"><h2 class="sub">${g.title}</h2
 }
 
 export function searchPage(P, ctx) {
-  const body = `<div class="wrap page-head"><p class="eyebrow">检索</p><h1>检索</h1><p class="lede">搜索原文、今译和古图名称（简繁皆可）。</p></div>
-<div class="wrap"><form class="search-form" role="search" onsubmit="return false"><input id="q" type="search" placeholder="例如：九尾、青丘、不死" autocomplete="off" autofocus aria-label="检索"></form>
+  const body = `<div class="wrap page-head"><p class="eyebrow">检索</p><h1>检索</h1><p class="lede">搜索原文、今译、古图、国风彩绘（支持拼音）与考察路线图（简繁皆可）。</p></div>
+<div class="wrap"><form class="search-form" role="search" onsubmit="return false"><input id="q" type="search" placeholder="例如：九尾、鹿蜀、穷奇、南次二经" autocomplete="off" autofocus aria-label="检索"></form>
 <div id="results" class="results" aria-live="polite"></div></div>`;
-  return layout({ title: '检索 · 山海经', description: '检索山海经原文、今译与古图。', body, path: '/search/', siteUrl: ctx.siteUrl });
+  return layout({ title: '检索 · 山海经', description: '检索山海经原文、今译、古今图版与路线图。', body, path: '/search/', siteUrl: ctx.siteUrl });
 }
 
 export function aboutPage(P, ctx) {
@@ -432,8 +674,9 @@ export function aboutPage(P, ctx) {
 <div class="wrap prose">
 <h2 class="sub">原文</h2><p>取自<a href="${SOURCES.text.url}" rel="noopener">${SOURCES.text.name}</a>。《山海经》为先秦古籍，原文属公有领域；郭璞注同。正文按维基文库的分段和异体字呈现，简体版由繁体自动转换，个别生僻字沿用原字。</p>
 <h2 class="sub">今译</h2><p>取自<a href="${SOURCES.trans.url}" rel="noopener">${SOURCES.trans.name}</a>，按段与原文对齐。该站有十几处段落缺今译（主要在南山经后半、海内东经和大荒北经），由本站据原文补译，页面上标为「本站补译」。</p>
-<h2 class="sub">配图</h2><p>全部来自${SOURCES.images.name}。图为清代木刻绘像，原书页面上自带名称、形貌与所出之山的题记。图版属公有领域，本站只做裁切与压缩。</p>
-<h2 class="sub">更正</h2><p>发现文字或图名有误，请到<a href="https://github.com/wisemonkey1990/shanhaijing-site/issues" rel="noopener">GitHub</a>提意见。</p>
+<h2 class="sub">清代古图</h2><p>取自${SOURCES.images.name}。图为清代木刻绘像，原书页面上自带名称、形貌与所出之山的题记。图版属公有领域，本站只做裁切与压缩。</p>
+<h2 class="sub">现代彩绘与考察路线图</h2><p>为便于古今对读与地理方位查考，本站精选融合了 ${P.maps.length} 幅跨页拼接的山海考察路线图、${P.beasts.length} 幅国风设色单兽彩绘及 ${P.scenes.length} 幅设色山川画卷（参考自《山海异兽志·彩图版》《图解山海经》），静态图片统一托管于独立资源域 <code>shj-img.lightos.wiki</code>。在篇目阅读页可通过顶部「彩图」开关随时显隐。</p>
+<h2 class="sub">更正</h2><p>发现文字、图名或图文对照有误，请到<a href="https://github.com/wisemonkey1990/shanhaijing-site/issues" rel="noopener">GitHub</a>提意见。</p>
 </div>`;
   return layout({ title: '来源与说明 · 山海经', description: '山海经站点的内容来源与说明。', body, path: '/about/', siteUrl: ctx.siteUrl });
 }
@@ -453,6 +696,13 @@ export function searchIndex(P) {
       }
     });
   }
-  for (const f of P.figs) if (f.name_t) items.push({ k: 'f', id: f.id, t: f.name_t, s: f.name_s, kd: f.kindLabel });
+  for (const f of P.figs) if (f.name_t) items.push({ k: 'f', id: f.id, t: f.name_t, s: f.name_s, kd: f.kindLabel, cmp: P.compareByFig.has(f.id) ? 1 : 0 });
+  for (const b of P.beasts) {
+    items.push({ k: 'b', id: b.id, s: b.name, py: b.pinyin, c: b.chapNum, i: b.pi + 1, ct: b.chapName, fid: b.figId || '' });
+  }
+  for (const m of P.maps) {
+    const c0 = (m.chapters?.[0] ?? 0) + 1;
+    items.push({ k: 'm', id: m.id, s: m.title, note: m.note, c: c0, ct: P.chapters[c0 - 1]?.name_s ?? '' });
+  }
   return items;
 }

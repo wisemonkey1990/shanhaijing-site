@@ -402,19 +402,22 @@ dialog#lightbox::backdrop { background: rgba(10, 8, 6, 0.86); backdrop-filter: b
 @keyframes sway { from { transform: translateX(-12px); } to { transform: translateX(12px); } }
 @media print { .site-head, .site-foot, .read-tools, .progress { display: none; } body { background: #fff; } }
 
-/* 古图：白底墨线，昼间正片叠底，夜间反相后滤色，像墨线浮在纸上 */
-.cf-img img, .daily-img img, .plate img, .fig-big img, .lb-body img, .sc-cover img { mix-blend-mode: multiply; }
-:root[data-theme="night"] .sc-cover img, :root[data-theme="night"] .cf-img img, :root[data-theme="night"] .daily-img img, :root[data-theme="night"] .plate img, :root[data-theme="night"] .fig-big img { filter: invert(1) blur(var(--bl, 0px)); mix-blend-mode: screen; opacity: 0.88; }
+/* 古图：白底墨线，昼间正片叠底，夜间反相后滤色，像墨线浮在纸上（排除 .color-img 现代彩绘） */
+.cf-img img:not(.color-img), .daily-img img, .plate:not(.plate-color) img, .fig-big img:not(.color-img), .lb-body img:not(.lb-color), .sc-cover img { mix-blend-mode: multiply; }
+:root[data-theme="night"] .sc-cover img, :root[data-theme="night"] .cf-img img:not(.color-img), :root[data-theme="night"] .daily-img img, :root[data-theme="night"] .plate:not(.plate-color) img, :root[data-theme="night"] .fig-big img:not(.color-img) { filter: invert(1) blur(var(--bl, 0px)); mix-blend-mode: screen; opacity: 0.88; }
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="auto"] .sc-cover img, :root[data-theme="auto"] .cf-img img, :root[data-theme="auto"] .daily-img img, :root[data-theme="auto"] .plate img, :root[data-theme="auto"] .fig-big img { filter: invert(1) blur(var(--bl, 0px)); mix-blend-mode: screen; opacity: 0.88; }
+  :root[data-theme="auto"] .sc-cover img, :root[data-theme="auto"] .cf-img img:not(.color-img), :root[data-theme="auto"] .daily-img img, :root[data-theme="auto"] .plate:not(.plate-color) img, :root[data-theme="auto"] .fig-big img:not(.color-img) { filter: invert(1) blur(var(--bl, 0px)); mix-blend-mode: screen; opacity: 0.88; }
 }
 .lb-body img { mix-blend-mode: normal; background: #f6f0e1; }
+.lb-body img.lb-color { background: transparent; }
+.lb-body figure.lb-wide img { max-width: min(94vw, 1320px); max-height: calc(100vh - 135px); }
+.lb-sub { margin: 0; max-width: min(88vw, 760px); color: #cfc6b4; font-size: 0.88rem; line-height: 1.65; text-align: center; }
 .cf-img, .plate a, .fig-big, .daily-card { background-color: var(--paper-light); }
 
 /* 滚动动效（仅在 html.px 时启用，由 app.js 判断：未开启「减少动效」且支持 IntersectionObserver） */
 @media (min-width: 721px) { .hero-art[data-px] { will-change: transform; } }
-.px .plate a { position: relative; }
-.px .plate:not(.shown) img {
+.px .plate:not(.plate-color) a { position: relative; }
+.px .plate:not(.plate-color):not(.shown) img {
   opacity: calc(var(--p, 0) * 1.5);
   --bl: calc((1 - var(--p, 0)) * 7px);
   filter: blur(var(--bl));
@@ -422,8 +425,8 @@ dialog#lightbox::backdrop { background: rgba(10, 8, 6, 0.86); backdrop-filter: b
   -webkit-mask-image: radial-gradient(circle at 50% 55%, #000 calc(var(--p, 0) * 78%), transparent calc(var(--p, 0) * 78% + 16%));
   mask-image: radial-gradient(circle at 50% 55%, #000 calc(var(--p, 0) * 78%), transparent calc(var(--p, 0) * 78% + 16%));
 }
-:root.px[data-theme="night"] .plate:not(.shown) img { filter: invert(1) blur(var(--bl)); }
-@media (prefers-color-scheme: dark) { :root.px[data-theme="auto"] .plate:not(.shown) img { filter: invert(1) blur(var(--bl)); } }
+:root.px[data-theme="night"] .plate:not(.plate-color):not(.shown) img { filter: invert(1) blur(var(--bl)); }
+@media (prefers-color-scheme: dark) { :root.px[data-theme="auto"] .plate:not(.plate-color):not(.shown) img { filter: invert(1) blur(var(--bl)); } }
 .px .plate .seal {
   position: absolute; right: 8px; top: 8px; z-index: 2; box-sizing: border-box;
   padding: 6px 4px; min-width: 26px; background: var(--vermilion); color: #f6e9d8;
@@ -455,3 +458,118 @@ dialog#lightbox::backdrop { background: rgba(10, 8, 6, 0.86); backdrop-filter: b
   padding-top: 56px; background: linear-gradient(180deg, transparent 0, var(--paper) 72px);
 }
 .hero-rise .block { padding-top: 12px; }
+
+
+/* ============================================================
+   深度融合：篇首路线图 · 古今对照 · 国风彩绘 · 设色画卷
+   ============================================================ */
+html.no-color .plate-color,
+html.no-color .scene-list { display: none; }
+
+/* 彩图通用：保留自然设色，夜间微降亮度护眼，不套反相滤镜 */
+.color-img, .cm-img { mix-blend-mode: normal !important; filter: none; }
+:root[data-theme="night"] .color-img, :root[data-theme="night"] .cm-img { filter: brightness(0.88) contrast(1.03); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] .color-img, :root[data-theme="auto"] .cm-img { filter: brightness(0.88) contrast(1.03); }
+}
+
+/* 篇首考察路线图 */
+.chap-maps {
+  margin-top: 24px;
+  padding: 20px 24px 22px;
+  background: color-mix(in srgb, var(--paper-light) 86%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 10px 30px -22px rgba(40, 30, 20, 0.45);
+}
+.cm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 18px; }
+.cm-title-wrap .sub { margin: 2px 0 0; }
+.chap-maps.collapsed .cm-body { display: none; }
+.map-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 12px; }
+.map-tabs .chip { font-size: 0.8rem; padding: 3px 11px; }
+.cm-stage { margin: 12px 0 0; }
+.cm-link {
+  position: relative; display: block; overflow: hidden; padding: 8px;
+  border: 1px solid var(--line-strong); border-radius: 3px;
+  background: var(--paper-light); transition: border-color var(--ease), box-shadow var(--ease);
+}
+.cm-link:hover { border-color: var(--vermilion); box-shadow: 0 12px 28px -16px rgba(159, 47, 36, 0.4); text-decoration: none; }
+.cm-img { width: 100%; max-height: 480px; object-fit: contain; border-radius: 2px; }
+.cm-zoom {
+  position: absolute; right: 12px; bottom: 10px;
+  padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; letter-spacing: 0.08em;
+  background: rgba(24, 20, 16, 0.72); color: #f6eee0; backdrop-filter: blur(4px);
+}
+.cm-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-top: 10px; font-size: 0.88rem; color: var(--ink-soft); }
+.cm-cap-title { font-family: var(--font-brush); font-size: 1.2rem; font-weight: 400; color: var(--ink); letter-spacing: 0.08em; }
+.cm-cap-period { font-size: 0.74rem; color: var(--vermilion); border: 1px solid color-mix(in srgb, var(--vermilion) 50%, transparent); padding: 0 7px; border-radius: 999px; line-height: 1.6; }
+.cm-cap-note { color: var(--ink-muted); font-size: 0.84rem; }
+@media (max-width: 640px) { .chap-maps { padding: 14px 14px 16px; } .cm-img { max-height: 280px; } }
+
+/* 段内现代国风彩绘 */
+.plate-color { width: 158px; }
+.plate-color a { position: relative; border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+.plate-color img { aspect-ratio: 1/1; object-fit: cover; object-position: center; }
+.color-tag {
+  position: absolute; right: 7px; top: 7px;
+  display: inline-grid; place-items: center; width: 22px; height: 22px;
+  font-family: var(--font-brush); font-size: 0.82rem; line-height: 1;
+  background: var(--gold); color: #fbf6eb; border-radius: 2px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+/* 段内设色山川画卷 */
+.scene-list { display: grid; gap: 12px; margin: 10px 0 14px; }
+.scene-band {
+  margin: 0; display: grid; grid-template-columns: minmax(150px, 210px) 1fr; gap: 14px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px;
+  background: color-mix(in srgb, var(--paper-deep) 45%, var(--paper-light));
+}
+.scene-band a { display: block; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; background: var(--paper-light); }
+.scene-band img { width: 100%; aspect-ratio: 4/3; object-fit: cover; transition: transform var(--ease); }
+.scene-band a:hover img { transform: scale(1.03); }
+.scene-band figcaption { min-width: 0; }
+.sb-eyebrow { display: inline-block; font-size: 0.7rem; letter-spacing: 0.2em; color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); padding: 0 6px; border-radius: 2px; line-height: 1.5; margin-bottom: 4px; }
+.scene-band strong { display: block; font-family: var(--font-serif); font-size: 0.94rem; font-weight: 600; color: var(--ink); line-height: 1.45; }
+.scene-band p { margin: 4px 0 0; font-size: 0.82rem; color: var(--ink-muted); line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 560px) { .scene-band { grid-template-columns: 1fr; } }
+
+/* 图鉴卡片徽标与彩绘补遗 */
+.cf-img { position: relative; }
+.cf-badge {
+  position: absolute; right: 6px; top: 6px;
+  display: inline-grid; place-items: center; width: 22px; height: 22px;
+  font-family: var(--font-brush); font-size: 0.82rem; line-height: 1;
+  background: var(--gold); color: #fbf6eb; border-radius: 2px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.kind-pill-color { border-color: color-mix(in srgb, var(--gold) 65%, var(--line)); }
+.kind-pill-color b { color: var(--vermilion); }
+.card-fig-color { padding: 8px 8px 10px; }
+.cf-img-color { display: block; aspect-ratio: 1/1; border-radius: 2px; overflow: hidden; }
+.cf-img-color img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.cf-py { text-align: center; font-size: 0.75rem; color: var(--ink-muted); line-height: 1.3; min-height: 1em; }
+.cf-src { display: block; color: var(--vermilion); letter-spacing: 0.08em; }
+.color-extra { padding-top: 32px; border-top: 1px solid var(--line); }
+
+/* 单图页：古今对照画框 */
+.fig-layout.has-compare { grid-template-columns: minmax(320px, 560px) 1fr; gap: 36px; }
+@media (max-width: 960px) { .fig-layout.has-compare { grid-template-columns: 1fr; } }
+.compare-box { display: grid; gap: 12px; }
+.compare-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.compare-stage { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.compare-box[data-view="ancient"] .compare-stage,
+.compare-box[data-view="modern"] .compare-stage { grid-template-columns: 1fr; }
+.compare-box[data-view="ancient"] .fig-modern { display: none; }
+.compare-box[data-view="modern"] .fig-ancient { display: none; }
+.compare-stage .fig-big { padding: 8px; }
+.compare-stage .fig-modern { border-color: color-mix(in srgb, var(--gold) 50%, var(--line)); }
+.compare-stage .fig-big img { border-radius: 2px; }
+@media (max-width: 560px) { .compare-stage { grid-template-columns: 1fr; } }
+.fig-scene-extra { margin: 4px 0 0; padding: 8px; background: var(--paper-light); border: 1px solid var(--line); border-radius: 3px; }
+.fig-scene-extra img { width: 100%; border-radius: 2px; }
+.fig-scene-extra figcaption { margin-top: 6px; font-size: 0.78rem; color: var(--ink-muted); text-align: center; }
+.fig-py { display: inline-block; margin-left: 12px; font-family: var(--font-serif); font-size: 1.15rem; font-weight: 400; color: var(--ink-muted); letter-spacing: 0.05em; vertical-align: middle; }
+.color-note { padding: 14px 18px; margin-bottom: 18px; background: color-mix(in srgb, var(--gold) 10%, var(--paper-light)); border-left: 3px solid var(--gold); border-radius: 2px; font-size: 0.94rem; color: var(--ink-soft); line-height: 1.85; }
+.color-note p { margin: 4px 0 0; }
+.tag-color { color: var(--gold); border-color: var(--gold); }

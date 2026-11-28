@@ -58,6 +58,12 @@ export function build() {
   const siteUrl = (process.env.SITE_URL ?? '').replace(/\/$/, '');
   const book = JSON.parse(fs.readFileSync(path.join(root, 'src/data/book.json'), 'utf8'));
   book.siteTr = JSON.parse(fs.readFileSync(path.join(root, 'src/data/site-translations.json'), 'utf8'));
+  const mediaPath = path.join(root, 'src/data/color-media.json');
+  if (fs.existsSync(mediaPath)) {
+    const media = JSON.parse(fs.readFileSync(mediaPath, 'utf8'));
+    if (process.env.MEDIA_BASE_URL != null) media.baseUrl = process.env.MEDIA_BASE_URL.replace(/\/$/, '');
+    book.media = media;
+  }
   const books = JSON.parse(fs.readFileSync(path.join(root, 'src/data/books.json'), 'utf8'));
   fs.rmSync(dist, { recursive: true, force: true });
   fs.mkdirSync(dist, { recursive: true });
