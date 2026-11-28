@@ -198,6 +198,7 @@ export function homePage(P, ctx) {
   };
   const today = named[0];
   const body = `
+<div class="hero-track">
 <section class="hero" aria-label="山海经">
   <div class="hero-sky" aria-hidden="true"></div>
   <svg class="hero-art" viewBox="0 0 1600 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false" data-px="sun">
@@ -234,6 +235,7 @@ export function homePage(P, ctx) {
   </div>
   <p class="hero-credit" aria-hidden="true">图：清·吴任臣《增补绘像山海经广注》</p>
 </section>
+</div>
 
 <section class="wrap block" aria-labelledby="h-shan">
   <header class="block-head"><h2 id="h-shan">山经 <small>五篇</small></h2><p>以山为纲：自南而西，由北而东，终于中央，一山一山地走下去。</p></header>
