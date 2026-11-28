@@ -178,7 +178,7 @@
     // 九尾狐与应龙游移，「山 海 经」三字向两侧散开并淡出；只在英雄区可见时更新
     const track = document.querySelector('.hero-track');
     const hero = track?.querySelector('.hero');
-    if (hero) {
+    if (hero && matchMedia('(min-width: 721px)').matches) { // 手机上首页保持静态，不做钉住与视差
       const layer = (k) => hero.querySelector(`[data-px="${k}"]`);
       const sun = layer('sun'); const far = layer('far'); const mid = layer('mid'); const near = layer('near');
       const b1 = hero.querySelector('.beast.b1'); const b2 = hero.querySelector('.beast.b2');
@@ -186,7 +186,7 @@
       // 山经章节收进英雄区底部，随滚动从下方浮现；放不下（窄屏、矮屏）就留在原处正常滚动
       let rise = null;
       const shan = document.querySelector('[aria-labelledby="h-shan"]');
-      if (shan && innerWidth > 720 && shan.offsetHeight <= (innerHeight - 68) * 0.84) {
+      if (shan && shan.offsetHeight <= (innerHeight - 68) * 0.84) {
         rise = document.createElement('div');
         rise.className = 'hero-rise';
         shan.before(rise);
@@ -213,8 +213,12 @@
         if (inner) inner.style.opacity = String(1 - clamp(p * 1.5 - 0.15));
         if (rise) {
           const q = clamp((p - 0.3) / 0.6);
-          rise.style.transform = `translate3d(0, ${(1 - q) * 104}%, 0)`;
-          rise.style.opacity = String(clamp(q * 2.2));
+          // 原位不动：自底部向上渐显，同时由虚化聚焦、由淡变实
+          const m = `linear-gradient(to top, #000 ${(q * 135 - 35).toFixed(1)}%, transparent ${(q * 135).toFixed(1)}%)`;
+          rise.style.webkitMaskImage = m;
+          rise.style.maskImage = m;
+          rise.style.filter = q < 1 ? `blur(${((1 - q) * 14).toFixed(1)}px)` : '';
+          rise.style.opacity = String(clamp(q * 1.6));
           rise.style.visibility = q > 0 ? 'visible' : 'hidden';
         }
       };
