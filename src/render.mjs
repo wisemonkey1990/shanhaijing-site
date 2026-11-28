@@ -579,12 +579,15 @@ export function figurePage(P, ctx, f) {
     const u = c.units.find((x) => f.pi >= x.a && f.pi < x.b);
     const p = c.paras[f.pi];
     passage = `<section class="passage"><h2 class="sub">原文 <small>${dual(c.name_t, c.name_s)}</small></h2>
+@@VIS@@
 <p class="yuan">${renderPara(p)}</p>
 ${u?.tr ? `<div class="jinyi"><span class="tag">${u.trSite ? '今译 · 本站补译' : '今译'}</span><p>${esc(u.tr)}</p></div>` : ''}
 ${primaryBeast?.desc ? `<div class="color-note"><span class="tag tag-color">彩绘形貌</span><p>${esc(primaryBeast.desc)}</p></div>` : ''}
 <p><a class="btn" href="${chapterPath(c.n)}#p${f.pi + 1}">在「${dual(c.name_t, c.name_s)}」中阅读 →</a></p></section>`;
   } else {
-    passage = `<section class="passage"><h2 class="sub">原文</h2><p class="muted">这幅图的题名与正文的写法略有出入，暂未找到对应的原文段落。图上自带的题记（名称、形貌、所出之山）可直接参看。</p></section>`;
+    passage = `<section class="passage"><h2 class="sub">原文</h2>
+@@VIS@@
+<p class="muted">这幅图的题名与正文的写法略有出入，暂未找到对应的原文段落。图上自带的题记（名称、形貌、所出之山）可直接参看。</p></section>`;
   }
 
   let visualBlock;
@@ -648,11 +651,10 @@ ${primaryBeast?.desc ? `<div class="color-note"><span class="tag tag-color">彩�
   const body = `<div class="wrap fig-page">
   <nav class="crumb" aria-label="面包屑"><a href="/tu/">图鉴</a> · <a href="/tu/?kind=${encodeURIComponent(f.kind)}">${f.kindLabel}</a>${hasCompare ? ' · 古今对照' : ''}</nav>
   <div class="fig-layout${hasCompare ? ' has-compare' : ''}">
-    ${visualBlock}
     <div class="fig-info">
       <p class="eyebrow">${f.kindLabel}${hasCompare ? ' · 古今对照' : ''}</p>
       <h1>${f.name_t ? dual(f.name_t, f.name_s) : '古图（未识名）'}${pinyin ? `<span class="fig-py">${esc(pinyin)}</span>` : ''}</h1>
-      ${passage}
+      ${passage.replace('@@VIS@@', () => visualBlock)}
     </div>
   </div>
   ${same.length ? `<section class="block"><h2 class="sub">${c ? `同在「${dual(c.name_t, c.name_s)}」` : '同类'}</h2><div class="fig-strip">${same.map((x) => `<div>${figCard(P, x)}</div>`).join('')}</div></section>` : ''}
