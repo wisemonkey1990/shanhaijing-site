@@ -70,3 +70,9 @@ describe('translation hygiene', () => {
       for (const u of c.units) if (u.tr) expect(u.tr, `${c.n}:${u.a}`).not.toMatch(/[■【】]|【注释】|【译文】/);
   });
 });
+
+describe('one translation per paragraph', () => {
+  it('every unit covers exactly one paragraph', () => {
+    for (const c of book.chapters) for (const u of c.units) expect(u.b - u.a, `${c.n}:${u.a}`).toBe(1);
+  });
+});
