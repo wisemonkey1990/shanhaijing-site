@@ -289,14 +289,13 @@ export function chapterPage(P, ctx, c) {
   const figCount = figs.filter((f) => f.ci === idx).length;
   const unitHtml = c.units.map((u, ui) => {
     let orig = '';
-    let lastSec = null;
     const unitFigs = [];
     for (let i = u.a; i < u.b; i++) {
       const p = c.paras[i];
-      if (secTitles.length > 1 && p.sec !== lastSec && p.sec < secTitles.length) {
+      const prevSec = i > 0 ? c.paras[i - 1].sec : null;
+      if (secTitles.length > 1 && p.sec !== prevSec && p.sec < secTitles.length) {
         orig += `<h3 class="sec" id="sec-${p.sec}">${dual(secTitles[p.sec], secsS[p.sec])}</h3>`;
       }
-      lastSec = p.sec;
       orig += `<p class="yuan" id="p${i + 1}">${renderPara(p)}</p>`;
       for (const f of figByPara.get(`${idx}:${i}`) ?? []) unitFigs.push(f);
     }
