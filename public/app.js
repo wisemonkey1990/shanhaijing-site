@@ -170,4 +170,69 @@
     const a = sel && document.querySelector(sel);
     if (a) location.href = a.href;
   });
+  // 滚动动效（读到「减少动效」就整体跳过，页面保持静态）
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+    const clamp = (v) => Math.min(1, Math.max(0, v));
+
+    // 首页：山川视差。远山、日轮走得慢，近山走得快，三字向两侧散开；只在首屏可见时更新
+    const hero = document.querySelector('.hero');
+    if (hero) {
+      const layer = (k) => hero.querySelector(`[data-px="${k}"]`);
+      const sun = layer('sun'); const far = layer('far'); const mid = layer('mid'); const near = layer('near');
+      const b1 = hero.querySelector('.beast.b1'); const b2 = hero.querySelector('.beast.b2');
+      const chars = [...hero.querySelectorAll('.hero-title span')];
+      let visible = true; let queued = false;
+      const run = () => {
+        queued = false;
+        const sy = Math.min(scrollY, hero.offsetHeight);
+        const spread = Math.min(innerWidth * 0.09, 120);
+        sun.style.transform = `translate3d(0, ${sy * 0.42}px, 0)`;
+        far.style.transform = `translate3d(0, ${sy * 0.3}px, 0)`;
+        mid.style.transform = `translate3d(0, ${sy * 0.18}px, 0)`;
+        near.style.transform = `translate3d(0, ${sy * 0.05}px, 0)`;
+        if (b1) b1.style.transform = `translate3d(0, ${sy * 0.14}px, 0)`;
+        if (b2) b2.style.transform = `translate3d(0, ${sy * 0.08}px, 0)`;
+        const f = sy / hero.offsetHeight;
+        chars[0]?.style.setProperty('translate', `${-f * spread}px ${-f * 36}px`);
+        chars[1]?.style.setProperty('translate', `0 ${-f * 70}px`);
+        chars[2]?.style.setProperty('translate', `${f * spread}px ${-f * 36}px`);
+      };
+      const queue = () => { if (visible && !queued) { queued = true; requestAnimationFrame(run); } };
+      new IntersectionObserver(([e]) => { visible = e.isIntersecting; queue(); }).observe(hero);
+      addEventListener('scroll', queue, { passive: true });
+      addEventListener('resize', queue);
+      run();
+    }
+
+    // 阅读页：异兽现形。古图自墨晕中显出，随后朱印落下题其名；显完即定格，不再回头
+    const plates = [...document.querySelectorAll('.unit .plate')];
+    if (plates.length) {
+      document.documentElement.classList.add('px');
+      const live = new Set();
+      let queued = false;
+      const step = () => {
+        queued = false;
+        for (const el of live) {
+          const r = el.getBoundingClientRect();
+          const p = Math.max(el._p || 0, clamp((innerHeight * 0.92 - r.top) / (innerHeight * 0.4)));
+          if (p !== el._p) { el._p = p; el.style.setProperty('--p', p.toFixed(3)); }
+          if (p >= 1) { live.delete(el); el.classList.add('stamped'); setTimeout(() => el.classList.add('shown'), 900); }
+        }
+      };
+      const queue = () => { if (live.size && !queued) { queued = true; requestAnimationFrame(step); } };
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) live.add(e.target);
+          else {
+            live.delete(e.target);
+            // 已在视口上方（如从锚点直接跳到下文）：不再演，直接定格
+            if (e.boundingClientRect.top < 0) { e.target.classList.add('shown'); io.unobserve(e.target); }
+          }
+        }
+        queue();
+      }, { rootMargin: '0px 0px 10% 0px' });
+      plates.forEach((p) => io.observe(p));
+      addEventListener('scroll', queue, { passive: true });
+    }
+  }
 })();

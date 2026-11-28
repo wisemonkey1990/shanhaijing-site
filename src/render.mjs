@@ -200,7 +200,7 @@ export function homePage(P, ctx) {
   const body = `
 <section class="hero" aria-label="山海经">
   <div class="hero-sky" aria-hidden="true"></div>
-  <svg class="hero-art" viewBox="0 0 1600 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+  <svg class="hero-art" viewBox="0 0 1600 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false" data-px="sun">
     <defs>
       <filter id="ink"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="3" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="26"/></filter>
       <filter id="ink2"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.05" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="16"/></filter>
@@ -209,8 +209,14 @@ export function homePage(P, ctx) {
       <linearGradient id="m3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hill-1)" stop-opacity=".95"/><stop offset="1" stop-color="var(--hill-1)" stop-opacity="0"/></linearGradient>
     </defs>
     <circle class="sun" cx="1180" cy="190" r="86"/>
+  </svg>
+  <svg class="hero-art" viewBox="0 0 1600 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false" data-px="far">
     <g filter="url(#ink2)"><path class="hill far" fill="url(#m1)" d="M0 420 L110 330 L190 380 L300 270 L380 340 L470 300 L610 400 L720 310 L860 390 L980 290 L1100 380 L1220 320 L1340 400 L1450 330 L1600 410 L1600 720 L0 720Z"/></g>
+  </svg>
+  <svg class="hero-art" viewBox="0 0 1600 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false" data-px="mid">
     <g filter="url(#ink)"><path class="hill mid" fill="url(#m2)" d="M0 520 L90 440 L200 500 L330 380 L430 470 L560 400 L700 520 L820 430 L960 500 L1080 410 L1210 520 L1340 440 L1480 510 L1600 450 L1600 720 L0 720Z"/></g>
+  </svg>
+  <svg class="hero-art" viewBox="0 0 1600 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false" data-px="near">
     <g filter="url(#ink)"><path class="hill near" fill="url(#m3)" d="M0 610 L130 540 L260 600 L420 500 L560 590 L700 540 L860 620 L1010 530 L1150 610 L1320 520 L1460 590 L1600 540 L1600 720 L0 720Z"/></g>
     <g class="waves">
       <path d="M0 668 C120 650 220 686 340 668 S560 650 680 668 S900 686 1020 668 S1240 650 1360 668 S1520 686 1600 668"/>
@@ -300,7 +306,7 @@ export function chapterPage(P, ctx, c) {
       for (const f of figByPara.get(`${idx}:${i}`) ?? []) unitFigs.push(f);
     }
     const plates = unitFigs.length
-      ? `<div class="plates">${unitFigs.map((f) => `<figure class="plate"><a href="${figPath(f.id)}" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-full="/img/${f.id}.webp">${plate(f)}</a><figcaption>${f.name_t ? dual(f.name_t, f.name_s) : '古图'}<small>${f.kindLabel}</small></figcaption></figure>`).join('')}</div>`
+      ? `<div class="plates">${unitFigs.map((f) => `<figure class="plate"><a href="${figPath(f.id)}" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-full="/img/${f.id}.webp">${plate(f)}${f.name_t ? `<span class="seal" aria-hidden="true">${dual(f.name_t, f.name_s)}</span>` : ''}</a><figcaption>${f.name_t ? dual(f.name_t, f.name_s) : '古图'}<small>${f.kindLabel}</small></figcaption></figure>`).join('')}</div>`
       : '';
     const trans = u.tr
       ? `<div class="jinyi${u.trSite ? ' site' : ''}"><span class="tag">${u.trSite ? '今译 · 本站补译' : '今译'}</span><p>${esc(u.tr)}</p></div>`
