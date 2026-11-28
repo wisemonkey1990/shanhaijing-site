@@ -54,7 +54,12 @@ export function figPath(id) { return `/tu/${id}/`; }
 export function chapterPath(n) { return `/jing/${n}/`; }
 
 export function prepare(book) {
-  const chapters = book.chapters.map((c) => ({ ...c, name_s: c.name_s ?? t2s(c.name_t) }));
+  const siteTr = book.siteTr ?? {};
+  const chapters = book.chapters.map((c) => ({
+    ...c,
+    name_s: c.name_s ?? t2s(c.name_t),
+    units: c.units.map((u) => (!u.tr && siteTr[`${c.n}:${u.a}`] ? { ...u, tr: siteTr[`${c.n}:${u.a}`], trSite: true } : u)),
+  }));
   const figs = book.figs.map((f) => ({
     ...f,
     name_s: f.name_t ? t2s(f.name_t) : null,
@@ -97,6 +102,7 @@ ${og}
 ${canonical}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/fonts/rare.css">
 <link rel="stylesheet" href="/app.css">
 <script>
 try{var d=document.documentElement,t=localStorage.getItem('shj-theme'),s=localStorage.getItem('shj-script');
@@ -273,7 +279,7 @@ export function chapterPage(P, ctx, c) {
       ? `<div class="plates">${unitFigs.map((f) => `<figure class="plate"><a href="${figPath(f.id)}" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-full="/img/${f.id}.webp">${plate(f)}</a><figcaption>${f.name_t ? dual(f.name_t, f.name_s) : '古图'}<small>${f.kindLabel}</small></figcaption></figure>`).join('')}</div>`
       : '';
     const trans = u.tr
-      ? `<div class="jinyi"><span class="tag">今译</span><p>${esc(u.tr)}</p></div>`
+      ? `<div class="jinyi${u.trSite ? ' site' : ''}"><span class="tag">${u.trSite ? '今译 · 本站补译' : '今译'}</span><p>${esc(u.tr)}</p></div>`
       : `<div class="jinyi empty"><span class="tag">今译</span><p>这一段暂时没有今译。</p></div>`;
     return `<article class="unit" id="u${ui + 1}"><div class="u-yuan">${orig}${plates}</div>${trans}</article>`;
   }).join('\n');
@@ -342,7 +348,7 @@ export function figurePage(P, ctx, f) {
     const p = c.paras[f.pi];
     passage = `<section class="passage"><h2 class="sub">原文 <small>${dual(c.name_t, c.name_s)}</small></h2>
 <p class="yuan">${renderPara(p)}</p>
-${u?.tr ? `<div class="jinyi"><span class="tag">今译</span><p>${esc(u.tr)}</p></div>` : ''}
+${u?.tr ? `<div class="jinyi"><span class="tag">${u.trSite ? '今译 · 本站补译' : '今译'}</span><p>${esc(u.tr)}</p></div>` : ''}
 <p><a class="btn" href="${chapterPath(c.n)}#p${f.pi + 1}">在「${dual(c.name_t, c.name_s)}」中阅读 →</a></p></section>`;
   } else {
     passage = `<section class="passage"><h2 class="sub">原文</h2><p class="muted">这幅图的题名与正文的写法略有出入，暂未找到对应的原文段落。图上自带的题记（名称、形貌、所出之山）可直接参看。</p></section>`;
@@ -393,7 +399,7 @@ export function aboutPage(P, ctx) {
   const body = `<div class="wrap page-head"><p class="eyebrow">说明</p><h1>来源与说明</h1></div>
 <div class="wrap prose">
 <h2 class="sub">原文</h2><p>取自<a href="${SOURCES.text.url}" rel="noopener">${SOURCES.text.name}</a>。《山海经》为先秦古籍，原文属公有领域；郭璞注同。正文按维基文库的分段和异体字呈现，简体版由繁体自动转换，个别生僻字沿用原字。</p>
-<h2 class="sub">今译</h2><p>取自<a href="${SOURCES.trans.url}" rel="noopener">${SOURCES.trans.name}</a>，按段与原文对齐。该站部分篇章的今译不完整，对不上的段落会标「暂时没有今译」。</p>
+<h2 class="sub">今译</h2><p>取自<a href="${SOURCES.trans.url}" rel="noopener">${SOURCES.trans.name}</a>，按段与原文对齐。该站有十几处段落缺今译（主要在南山经后半、海内东经和大荒北经），由本站据原文补译，页面上标为「本站补译」。</p>
 <h2 class="sub">配图</h2><p>全部来自${SOURCES.images.name}。图为清代木刻绘像，原书页面上自带名称、形貌与所出之山的题记。图版属公有领域，本站只做裁切与压缩。</p>
 <h2 class="sub">更正</h2><p>发现文字或图名有误，请到<a href="https://github.com/wisemonkey1990/shanhaijing-site/issues" rel="noopener">GitHub</a>提意见。</p>
 </div>`;

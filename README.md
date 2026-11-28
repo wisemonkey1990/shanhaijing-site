@@ -8,6 +8,8 @@
 | --- | --- |
 | 原文与郭璞注 | [维基文库《山海经》](https://zh.wikisource.org/wiki/山海經)（四库全书本，公有领域），繁体转简体（opencc-js），页面可切换繁/简 |
 | 今译 | [国学梦](https://www.guoxuemeng.com/guoxue/shanhaijing/)，按段落与原文对齐；个别段落原站无今译，页面不显示今译栏 |
+| 补译 | 国学梦缺今译的段落由本站据原文补译，存于 `src/data/site-translations.json`，页面标「本站补译」 |
+| 生僻字字体 | [字雲 Jigmo](https://kamichikoichi.github.io/jigmo/)（CC0）子集，`python3 scripts/build-rare-font.py <Jigmo 目录>` 生成，文字数据变动后需重跑 |
 | 配图 | 清·吴任臣《增补绘像山海经广注》（乾隆五十一年金阊书业堂刻本，多伦多大学藏本，[Internet Archive](https://archive.org/details/q_063_zengbu_v01_0001)），公有领域；已裁切并统一为白底墨线 |
 
 ## 开发
