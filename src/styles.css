@@ -573,3 +573,14 @@ html.no-color .scene-list { display: none; }
 .color-note { padding: 14px 18px; margin-bottom: 18px; background: color-mix(in srgb, var(--gold) 10%, var(--paper-light)); border-left: 3px solid var(--gold); border-radius: 2px; font-size: 0.94rem; color: var(--ink-soft); line-height: 1.85; }
 .color-note p { margin: 4px 0 0; }
 .tag-color { color: var(--gold); border-color: var(--gold); }
+
+/* 古图题注里的「对照」链接不要继承 .plate a 的方框样式 */
+.plate figcaption a { display: inline; border: 0; padding: 0; background: none; border-radius: 0; transform: none; }
+.plate figcaption a:hover { transform: none; }
+/* 路线图标题的副注不被拆行 */
+.cm-title-wrap .sub small { display: inline-block; white-space: nowrap; }
+/* 桌面：画卷两列竖排，避免左栏过长把右栏今译拉出大片空白 */
+@media (min-width: 900px) {
+  .scene-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .scene-band { grid-template-columns: 1fr; align-items: start; }
+}
