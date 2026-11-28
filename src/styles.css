@@ -412,7 +412,7 @@ dialog#lightbox::backdrop { background: rgba(10, 8, 6, 0.86); backdrop-filter: b
 .cf-img, .plate a, .fig-big, .daily-card { background-color: var(--paper-light); }
 
 /* 滚动动效（仅在 html.px 时启用，由 app.js 判断：未开启「减少动效」且支持 IntersectionObserver） */
-.hero-art[data-px] { will-change: transform; }
+@media (min-width: 721px) { .hero-art[data-px] { will-change: transform; } }
 .px .plate a { position: relative; }
 .px .plate:not(.shown) img {
   opacity: calc(var(--p, 0) * 1.5);
@@ -442,12 +442,12 @@ dialog#lightbox::backdrop { background: rgba(10, 8, 6, 0.86); backdrop-filter: b
 }
 
 /* 首页英雄区：允许动效时钉在顶部，由滚动推进视差（高度由 .hero-track 提供） */
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 721px) {
   .hero-track { height: 240vh; }
   .hero-track .hero { position: sticky; top: 68px; height: calc(100vh - 68px); min-height: 0; }
 }
 /* 山层向左平移时不露出右缘：画布比英雄区宽出两侧各 8% */
-.hero-art[data-px="far"], .hero-art[data-px="mid"], .hero-art[data-px="near"] { left: -8%; right: auto; width: 116%; }
+@media (min-width: 721px) { .hero-art[data-px="far"], .hero-art[data-px="mid"], .hero-art[data-px="near"] { left: -8%; right: auto; width: 116%; } }
 
 /* 山经章节在英雄区底部原位显现（虚化聚焦、由淡变实）：顶部一段渐隐，下方与纸色相接 */
 .hero-rise {
