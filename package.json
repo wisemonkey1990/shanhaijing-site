@@ -1,0 +1,26 @@
+{
+  "name": "shanhaijing-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "山海经：原文、今译、古图、延伸书目",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "lint": "eslint scripts src tests public/app.js",
+    "test": "vitest run",
+    "check": "npm run lint && npm run test && npm run build",
+    "fonts": "node scripts/build-fonts.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@fontsource/ma-shan-zheng": "^5.2.5",
+    "@fontsource/noto-serif-sc": "^5.3.1",
+    "eslint": "^10.7.0",
+    "globals": "^17.7.0",
+    "opencc-js": "^1.4.1",
+    "subset-font": "^2.9.0",
+    "vitest": "^4.1.10",
+    "wrangler": "^4.169.0"
+  }
+}
