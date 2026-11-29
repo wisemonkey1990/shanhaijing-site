@@ -442,58 +442,58 @@ export function chapterPage(P, ctx, c) {
       for (const s of P.scenesByPara.get(`${idx}:${i}`) ?? []) unitScenes.push(s);
     }
 
-    const ancientFig = (f, withCap = true) => `<figure class="plate"><a href="${figPath(f.id)}" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-sub="清·吴任臣《增补绘像山海经广注》" data-full="/img/${f.id}.webp">${plate(f)}${f.name_t ? `<span class="seal" aria-hidden="true">${dual(f.name_t, f.name_s)}</span>` : ''}</a>${withCap ? `<figcaption>${f.name_t ? dual(f.name_t, f.name_s) : '古图'}<small>${f.kindLabel}${P.compareByFig.has(f.id) ? ` · <a href="${figPath(f.id)}">对照</a>` : ''}</small></figcaption>` : ''}</figure>`;
-
-    const beastFig = (b, withCap = true) => {
+    // 方案 C · 对页式：正文里不再插图；本段图版收进 .u-plates，
+    // 桌面端由脚本放进右侧随读切换的「本段图版」窗，手机端在段内左右滑动。
+    const ar = (w, h) => (w / h).toFixed(3);
+    const ancIm = (f) => `<a class="pl-im anc" style="--ar:${ar(f.w, f.h)}" href="${figPath(f.id)}" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-sub="清·吴任臣《增补绘像山海经广注》" data-full="/img/${f.id}.webp">${plate(f)}</a>`;
+    const colIm = (b) => {
       const full = mediaUrl(P, 'beast', b.id, false);
-      const thumb = mediaUrl(P, 'beast', b.id, true);
       const sub = `${b.pinyin ? `${b.pinyin} · ` : ''}《山海异兽志》国风彩绘${b.desc ? ` — ${b.desc}` : ''}`;
-      return `<figure class="plate plate-color"><a href="${esc(full)}" data-lightbox="${b.id}" data-cap="${esc(b.name)}" data-sub="${esc(sub)}" data-full="${esc(full)}" data-color="1"><img class="color-img" src="${esc(thumb)}" width="360" height="${Math.round((b.h * 360) / b.w)}" loading="lazy" decoding="async" alt="${esc(b.name)}（现代国风彩绘）"><span class="color-tag" aria-hidden="true">彩</span></a>${withCap ? `<figcaption>${esc(b.name)}<small>${b.pinyin ? esc(b.pinyin) : '彩绘'}${b.figId ? ` · <a href="${figPath(b.figId)}">古今对照</a>` : ''}</small></figcaption>` : ''}</figure>`;
+      return `<a class="pl-im col" style="--ar:${ar(b.w, b.h)}" href="${esc(full)}" data-lightbox="${b.id}" data-cap="${esc(b.name)}" data-sub="${esc(sub)}" data-full="${esc(full)}" data-color="1"><img class="color-img" src="${esc(mediaUrl(P, 'beast', b.id, true))}" width="360" height="${Math.round((b.h * 360) / b.w)}" loading="lazy" decoding="async" alt="${esc(b.name)}（现代国风彩绘）"></a>`;
     };
+    const scnIm = (sc) => {
+      const full = mediaUrl(P, 'scene', sc.id, false);
+      return `<a class="pl-im scn" style="--ar:${ar(sc.w, sc.h)}" href="${esc(full)}" data-lightbox="${sc.id}" data-cap="${esc(sc.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${sc.title}`)}" data-full="${esc(full)}" data-wide="1" data-color="1"><img class="color-img" src="${esc(mediaUrl(P, 'scene', sc.id, true))}" width="420" height="${Math.round((sc.h * 420) / sc.w)}" loading="lazy" decoding="async" alt="${esc(sc.title)}"></a>`;
+    };
+    const figName = (f) => (f.name_t ? dual(f.name_t, f.name_s) : '古图');
 
-    // 同一只异兽的古图与彩绘并成一个紧凑的「对照单元」；其余单图各成一个单元。
     const usedBeasts = new Set();
-    const plateUnits = [];
+    const items = [];
     for (const f of unitFigs) {
       const b = unitBeasts.find((x) => x.figId === f.id && !usedBeasts.has(x.id));
       if (b) {
         usedBeasts.add(b.id);
-        plateUnits.push({
-          pair: true,
-          html: `<div class="plate-pair">${ancientFig(f, false)}${beastFig(b, false)}<p class="pp-cap">${f.name_t ? dual(f.name_t, f.name_s) : esc(b.name)}<small>${f.kindLabel} · <a href="${figPath(f.id)}">古今对照</a></small></p></div>`,
-        });
+        items.push({ color: false, html: `<figure class="pl pl-pair"><div class="pl-ims">${ancIm(f)}${colIm(b)}</div><figcaption><b class="pl-name">${figName(f)}</b><span class="pl-meta">${f.kindLabel} · 古图<span class="pl-c"> · 彩绘</span> · <a href="${figPath(f.id)}">古今对照</a></span></figcaption></figure>` });
       } else {
-        plateUnits.push({ pair: false, html: ancientFig(f) });
+        items.push({ color: false, html: `<figure class="pl pl-anc"><div class="pl-ims">${ancIm(f)}</div><figcaption><b class="pl-name">${figName(f)}</b><span class="pl-meta">${f.kindLabel} · 古图 · <a href="${figPath(f.id)}">${P.compareByFig.has(f.id) ? '古今对照' : '图鉴'}</a></span></figcaption></figure>` });
       }
     }
-    for (const b of unitBeasts) if (!usedBeasts.has(b.id)) plateUnits.push({ pair: false, html: beastFig(b) });
-
-    // 每段至多把第一个单元浮到正文旁，且只在正文足够长、绕得满时才浮；其余单元排成段后的整行，避免挤窄正文或留下大片空白。
-    const visibleChars = orig
-      .replace(/<span class="t-t"[^>]*>[\s\S]*?<\/span>/g, '')
-      .replace(/<span class="zn-body">[\s\S]*?<\/span><\/span>/g, '')
-      .replace(/<[^>]+>/g, '').length;
-    const first = plateUnits[0];
-    const floatFirst = first && visibleChars >= (first.pair ? 70 : 45);
-    const floatHtml = floatFirst ? `<div class="plates plates-float${first.pair ? ' is-pair' : ''}">${first.html}</div>` : '';
-    const rowUnits = floatFirst ? plateUnits.slice(1) : plateUnits;
-    const rowHtml = rowUnits.length ? `<div class="plates plates-row">${rowUnits.map((u) => u.html).join('')}</div>` : '';
-    const pairFloat = floatFirst && first.pair;
-    const shortFloat = floatFirst && visibleChars < 150;
-
-    const scenesHtml = unitScenes.length
-      ? `<div class="scene-list${unitScenes.length >= 3 ? ' many' : ''}">${unitScenes.map((s) => {
-        const full = mediaUrl(P, 'scene', s.id, false);
-        const thumb = mediaUrl(P, 'scene', s.id, true);
-        return `<figure class="scene-band"><a href="${esc(full)}" data-lightbox="${s.id}" data-cap="${esc(s.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${s.title}`)}" data-full="${esc(full)}" data-wide="1" data-color="1"><img class="color-img" src="${esc(thumb)}" width="420" height="${Math.round((s.h * 420) / s.w)}" loading="lazy" decoding="async" alt="${esc(s.title)}"></a><figcaption><span class="sb-eyebrow">设色画卷</span><strong>${esc(s.title)}</strong>${s.desc ? `<p>${esc(s.desc)}</p>` : ''}</figcaption></figure>`;
-      }).join('')}</div>`
-      : '';
+    for (const b of unitBeasts) {
+      if (usedBeasts.has(b.id)) continue;
+      items.push({ color: true, html: `<figure class="pl pl-color" data-color="1"><div class="pl-ims">${colIm(b)}</div><figcaption><b class="pl-name">${esc(b.name)}</b><span class="pl-meta">${b.pinyin ? `${esc(b.pinyin)} · ` : ''}彩绘${b.figId ? ` · <a href="${figPath(b.figId)}">古今对照</a>` : ''}</span></figcaption></figure>` });
+    }
+    for (const sc of unitScenes) {
+      items.push({ color: true, html: `<figure class="pl pl-scene" data-color="1"><div class="pl-ims">${scnIm(sc)}</div><figcaption><span class="pl-eyebrow">设色画卷</span><span class="pl-title">${esc(sc.title)}</span></figcaption></figure>` });
+    }
 
     const trans = u.tr
       ? `<div class="jinyi${u.trSite ? ' site' : ''}"><span class="tag">${u.trSite ? '今译 · 本站补译' : '今译'}</span><p>${esc(u.tr)}</p></div>`
       : `<div class="jinyi empty"><span class="tag">今译</span><p>这一段暂时没有今译。</p></div>`;
-    return `<article class="unit" id="u${ui + 1}"><div class="u-yuan${pairFloat ? ' pf' : ''}${shortFloat ? ' fs' : ''}">${floatHtml}${orig}${rowHtml}${scenesHtml}</div>${trans}</article>`;
+    if (!items.length) return `<article class="unit" id="u${ui + 1}"><div class="u-yuan">${orig}</div>${trans}</article>`;
+    const nAnc = items.filter((x) => !x.color).length;
+    const plain = orig
+      .replace(/<span class="t-t"[^>]*>[\s\S]*?<\/span>/g, '')
+      .replace(/<span class="zn-body">[\s\S]*?<\/span><\/span>/g, '')
+      .replace(/<h3[\s\S]*?<\/h3>/g, '')
+      .replace(/<[^>]+>/g, '').replace(/注/g, '');
+    const m = plain.match(/曰([^，。、；：]{1,6}?之山)/) || plain.match(/曰([^，。、；：]{1,5}?[山丘])/);
+    const named = unitFigs.find((f) => f.name_s) ?? null;
+    const mtn = m ? m[1] : named ? named.name_s : unitBeasts[0]?.name ?? c.name_s;
+    const dots = items.length > 1 ? `<div class="pl-dots" aria-hidden="true">${items.map((x, i) => `<i${i ? '' : ' class="on"'}${x.color ? ' data-color="1"' : ''}></i>`).join('')}<span>左右滑动</span></div>` : '';
+    const mark = `<span class="u-mark" aria-hidden="true"><span class="n-all">图 ${items.length}</span>${nAnc ? `<span class="n-anc">图 ${nAnc}</span>` : ''}</span>`;
+    return `<article class="unit has-pl${nAnc ? '' : ' pl-coloronly'}" id="u${ui + 1}" data-mtn="${esc(mtn)}">${mark}<div class="u-yuan">${orig}<div class="u-plates" role="group" aria-label="本段图版"><div class="pl-track">${items.map((x) => x.html).join('')}</div>${dots}</div></div>${trans}</article>`;
   }).join('\n');
+  const hasPlates = unitHtml.includes('class="unit has-pl');
 
   const toc = secTitles.length > 1
     ? `<nav class="sec-toc" aria-label="本篇分节">${secTitles.map((h, i) => `<a href="#sec-${i}">${dual(h, secsS[i])}</a>`).join('')}</nav>`
@@ -521,9 +521,19 @@ export function chapterPage(P, ctx, c) {
   </div>
 </header>
 ${renderChapterMaps(P, chapMaps)}
-<div class="wrap reading">
+${hasPlates ? `<div class="wrap reading has-pane">
+<div class="read-col">
 ${unitHtml}
 </div>
+<aside class="plate-pane" aria-label="本段图版">
+  <div class="pp-head"><span class="pp-eyebrow">本段图版</span><b class="pp-mtn"></b><span class="pp-count"></span></div>
+  <div class="pp-body"></div>
+  <div class="pp-idle">${chapMaps[0] ? `<a href="#chap-maps" class="pp-map"><img src="${esc(mediaUrl(P, 'map', chapMaps[0].id, true))}" loading="lazy" decoding="async" alt="${esc(chapMaps[0].title)}"><span>${esc(chapMaps[0].title)}</span></a>` : ''}<p>读到有图的段落，图版会在这里出现。</p></div>
+  <p class="pp-hint">随阅读自动切换 · 点图放大</p>
+</aside>
+</div>` : `<div class="wrap reading">
+${unitHtml}
+</div>`}
 <nav class="wrap chap-nav" aria-label="上一篇下一篇">
   ${prev ? `<a class="prev" href="${chapterPath(prev.n)}"><small>上一篇</small>${dual(prev.name_t, prev.name_s)}</a>` : '<span></span>'}
   ${next ? `<a class="next" href="${chapterPath(next.n)}"><small>下一篇</small>${dual(next.name_t, next.name_s)}</a>` : '<span></span>'}
@@ -605,83 +615,63 @@ export function figurePage(P, ctx, f) {
     const u = c.units.find((x) => f.pi >= x.a && f.pi < x.b);
     const p = c.paras[f.pi];
     passage = `<section class="passage"><h2 class="sub">原文 <small>${dual(c.name_t, c.name_s)}</small></h2>
-@@VIS@@
 <p class="yuan">${renderPara(p)}</p>
 ${u?.tr ? `<div class="jinyi"><span class="tag">${u.trSite ? '今译 · 本站补译' : '今译'}</span><p>${esc(u.tr)}</p></div>` : ''}
 ${primaryBeast?.desc ? `<div class="color-note"><span class="tag tag-color">彩绘形貌</span><p>${esc(primaryBeast.desc)}</p></div>` : ''}
 <p><a class="btn" href="${chapterPath(c.n)}#p${f.pi + 1}">在「${dual(c.name_t, c.name_s)}」中阅读 →</a></p></section>`;
   } else {
     passage = `<section class="passage"><h2 class="sub">原文</h2>
-@@VIS@@
 <p class="muted">这幅图的题名与正文的写法略有出入，暂未找到对应的原文段落。图上自带的题记（名称、形貌、所出之山）可直接参看。</p></section>`;
   }
 
-  let visualBlock;
+  // 方案 C · 展台：古图与彩绘并排放大在全宽展台上，下方居中单栏阅读。
+  const stageItems = [{
+    label: '清代古图',
+    credit: '清·吴任臣《增补绘像山海经广注》',
+    w: f.w,
+    h: f.h,
+    anc: true,
+    html: `<a href="/img/${f.id}.webp" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-sub="清·吴任臣《增补绘像山海经广注》" data-full="/img/${f.id}.webp">${plate(f, { size: 'full', eager: true, sizes: '(max-width: 720px) 92vw, 600px' })}</a>`,
+  }];
   if (hasCompare) {
-    const colorItem = primaryBeast
-      ? {
-        kind: 'beast',
-        id: primaryBeast.id,
-        full: mediaUrl(P, 'beast', primaryBeast.id, false),
-        w: primaryBeast.w,
-        h: primaryBeast.h,
-        cap: `${primaryBeast.name}（现代国风彩绘）`,
-        sub: `${primaryBeast.pinyin ? `${primaryBeast.pinyin} · ` : ''}《山海异兽志》彩绘 — ${primaryBeast.desc}`,
-        credit: '现代·毛豆《山海异兽志》国风彩绘',
-        wide: false,
-      }
-      : {
-        kind: 'scene',
-        id: primaryScene.id,
-        full: mediaUrl(P, 'scene', primaryScene.id, false),
-        w: primaryScene.w,
-        h: primaryScene.h,
-        cap: primaryScene.title,
-        sub: `《图解山海经》设色画卷 — ${primaryScene.title}`,
-        credit: `《图解山海经》设色画卷 · ${primaryScene.title}`,
-        wide: true,
-      };
-    const extraSceneHtml = primaryBeast && primaryScene
-      ? `<figure class="fig-scene-extra"><a href="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-lightbox="${primaryScene.id}" data-cap="${esc(primaryScene.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${primaryScene.title}`)}" data-full="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-wide="1" data-color="1"><img class="color-img" src="${esc(mediaUrl(P, 'scene', primaryScene.id, true))}" width="420" height="${Math.round((primaryScene.h * 420) / primaryScene.w)}" loading="lazy" decoding="async" alt="${esc(primaryScene.title)}"></a><figcaption>同卷设色画卷：${esc(primaryScene.title)}</figcaption></figure>`
-      : '';
-
-    visualBlock = `<div class="compare-box" data-view="both">
-      <div class="compare-tabs" role="tablist" aria-label="古今图版切换">
-        <button type="button" class="chip on" data-cview="both" role="tab" aria-selected="true">古今对照</button>
-        <button type="button" class="chip" data-cview="ancient" role="tab" aria-selected="false">清代古图</button>
-        <button type="button" class="chip" data-cview="modern" role="tab" aria-selected="false">${primaryBeast ? '现代彩绘' : '设色画卷'}</button>
-      </div>
-      <div class="compare-stage">
-        <figure class="fig-big fig-ancient">
-          <a href="/img/${f.id}.webp" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-sub="清·吴任臣《增补绘像山海经广注》" data-full="/img/${f.id}.webp">${plate(f, { size: 'full', eager: true, sizes: '(max-width: 380px) 360px, 600px' })}</a>
-          <figcaption>清·吴任臣《增补绘像山海经广注》</figcaption>
-        </figure>
-        <figure class="fig-big fig-modern">
-          <a href="${esc(colorItem.full)}" data-lightbox="${colorItem.id}" data-cap="${esc(colorItem.cap)}" data-sub="${esc(colorItem.sub)}" data-full="${esc(colorItem.full)}" data-color="1"${colorItem.wide ? ' data-wide="1"' : ''}>
-            <img class="color-img" src="${esc(colorItem.full)}" width="${colorItem.w}" height="${colorItem.h}" fetchpriority="high" decoding="async" alt="${esc(colorItem.cap)}">
-          </a>
-          <figcaption>${esc(colorItem.credit)}</figcaption>
-        </figure>
-      </div>
-      ${extraSceneHtml}
-    </div>`;
-  } else {
-    visualBlock = `<figure class="fig-big"><a href="/img/${f.id}.webp" data-lightbox="${f.id}" data-cap="${esc(f.name_s ?? '古图')}" data-sub="清·吴任臣《增补绘像山海经广注》" data-full="/img/${f.id}.webp">${plate(f, { size: 'full', eager: true, sizes: '(max-width: 380px) 360px, 600px' })}</a>
-      <figcaption>清·吴任臣《增补绘像山海经广注》卷首绘像</figcaption></figure>`;
+    const it = primaryBeast
+      ? { id: primaryBeast.id, kind: 'beast', w: primaryBeast.w, h: primaryBeast.h, cap: `${primaryBeast.name}（现代国风彩绘）`, sub: `${primaryBeast.pinyin ? `${primaryBeast.pinyin} · ` : ''}《山海异兽志》彩绘 — ${primaryBeast.desc}`, label: '现代彩绘', credit: '现代·毛豆《山海异兽志》国风彩绘', wide: false }
+      : { id: primaryScene.id, kind: 'scene', w: primaryScene.w, h: primaryScene.h, cap: primaryScene.title, sub: `《图解山海经》设色画卷 — ${primaryScene.title}`, label: '设色画卷', credit: `《图解山海经》 · ${primaryScene.title}`, wide: true };
+    const full = mediaUrl(P, it.kind, it.id, false);
+    stageItems.push({
+      label: it.label,
+      credit: it.credit,
+      w: it.w,
+      h: it.h,
+      anc: false,
+      html: `<a href="${esc(full)}" data-lightbox="${it.id}" data-cap="${esc(it.cap)}" data-sub="${esc(it.sub)}" data-full="${esc(full)}" data-color="1"${it.wide ? ' data-wide="1"' : ''}><img class="color-img" src="${esc(full)}" width="${it.w}" height="${it.h}" fetchpriority="high" decoding="async" alt="${esc(it.cap)}"></a>`,
+    });
   }
+  const arSum = stageItems.reduce((t, x) => t + x.w / x.h, 0).toFixed(3);
+  const stage = `<section class="fig-stage" aria-label="图版">
+  <nav class="crumb" aria-label="面包屑"><a href="/tu/">图鉴</a> · <a href="/tu/?kind=${encodeURIComponent(f.kind)}">${f.kindLabel}</a>${hasCompare ? ' · 古今对照' : ''}</nav>
+  <div class="fs-row${stageItems.length > 1 ? ' is-pair' : ''}" style="--n:${stageItems.length};--sum:${arSum}">
+    ${stageItems.map((x) => `<figure class="fs-fig${x.anc ? ' anc' : ' fs-color'}" style="--ar:${(x.w / x.h).toFixed(3)}"${x.anc ? '' : ' data-color="1"'}>${x.html}<figcaption><span class="fs-label">${x.label}</span>${esc(x.credit)}</figcaption></figure>`).join('\n    ')}
+  </div>
+  ${stageItems.length > 1 ? `<div class="fs-dots" aria-hidden="true">${stageItems.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
+</section>`;
+  const sceneExtra = primaryBeast && primaryScene
+    ? `<figure class="fig-scene-extra" data-color="1"><a href="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-lightbox="${primaryScene.id}" data-cap="${esc(primaryScene.title)}" data-sub="${esc(`《图解山海经》设色画卷 — ${primaryScene.title}`)}" data-full="${esc(mediaUrl(P, 'scene', primaryScene.id, false))}" data-wide="1" data-color="1"><img class="color-img" src="${esc(mediaUrl(P, 'scene', primaryScene.id, true))}" width="420" height="${Math.round((primaryScene.h * 420) / primaryScene.w)}" loading="lazy" decoding="async" alt="${esc(primaryScene.title)}"></a><figcaption><span class="fs-label">同卷设色画卷</span>${esc(primaryScene.title)}</figcaption></figure>`
+    : '';
 
   const same = figs.filter((x) => x.id !== f.id && ((c && x.ci === f.ci) || (!c && x.kind === f.kind))).slice(0, 8);
   const idx = figs.findIndex((x) => x.id === f.id);
   const prev = figs[idx - 1];
   const next = figs[idx + 1];
-  const body = `<div class="wrap fig-page">
-  <nav class="crumb" aria-label="面包屑"><a href="/tu/">图鉴</a> · <a href="/tu/?kind=${encodeURIComponent(f.kind)}">${f.kindLabel}</a>${hasCompare ? ' · 古今对照' : ''}</nav>
-  <div class="fig-layout${hasCompare ? ' has-compare' : ''}">
-    <div class="fig-info">
+  const body = `${stage}
+<div class="wrap fig-page">
+  <div class="fig-col">
+    <header class="fig-head">
       <p class="eyebrow">${f.kindLabel}${hasCompare ? ' · 古今对照' : ''}</p>
-      <h1>${f.name_t ? dual(f.name_t, f.name_s) : '古图（未识名）'}${pinyin ? `<span class="fig-py">${esc(pinyin)}</span>` : ''}</h1>
-      ${passage.replace('@@VIS@@', () => visualBlock)}
-    </div>
+      <h1>${f.name_t ? dual(f.name_t, f.name_s) : '古图（未识名）'}</h1>
+      ${pinyin ? `<p class="fig-py">${esc(pinyin)}</p>` : ''}
+    </header>
+    ${passage.replace('<p><a class="btn"', () => `${sceneExtra}<p><a class="btn"`)}
   </div>
   ${same.length ? `<section class="block"><h2 class="sub">${c ? `同在「${dual(c.name_t, c.name_s)}」` : '同类'}</h2><div class="fig-strip">${same.map((x) => `<div>${figCard(P, x)}</div>`).join('')}</div></section>` : ''}
   <nav class="chap-nav" aria-label="上一幅下一幅">

@@ -579,71 +579,120 @@ html.no-color .scene-list { display: none; }
 .plate figcaption a:hover { transform: none; }
 /* 路线图标题的副注不被拆行 */
 .cm-title-wrap .sub small { display: inline-block; white-space: nowrap; }
-/* 桌面：画卷两列竖排，避免左栏过长把右栏今译拉出大片空白 */
-@media (min-width: 900px) {
-  .scene-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .scene-band { grid-template-columns: 1fr; align-items: start; }
-}
 
-/* 图文版式：每段至多一个紧凑单元靠右浮动、正文绕排；其余单元排成段后的整行；画卷另起整行 */
-.u-yuan { display: flow-root; }
-.plates { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; margin: 6px 0 12px; }
-.plates-float { float: right; flex-wrap: nowrap; margin: 6px 0 10px 22px; }
-.plates-row { clear: both; margin: 10px 0 14px; }
-.scene-list { clear: both; }
-.plate-pair { display: grid; grid-template-columns: repeat(2, 104px); gap: 12px; text-align: center; }
-.plates-float .plate:not(.plate-color) { width: 116px; }
-.plates-float .plate-color { width: 116px; }
-.plates-float .plate-pair { grid-template-columns: repeat(2, 88px); gap: 10px; }
-.plates-float .plate-pair .plate { width: 100%; }
-.plate-pair .plate { width: 100%; }
-.plate-pair .plate-color img { aspect-ratio: 4/5; }
-.pp-cap { grid-column: 1 / -1; margin: 0; font-family: var(--font-brush); font-size: 1.15rem; letter-spacing: 0.1em; line-height: 1.3; }
-.pp-cap small { display: block; font-family: var(--font-serif); font-size: 0.7rem; color: var(--ink-muted); letter-spacing: 0.15em; }
-.pp-cap a, .plate figcaption a { display: inline; border: 0; padding: 0; background: none; border-radius: 0; transform: none; }
-/* 单栏的中宽屏：正文行很长，短段落绕不满一幅图，改把图排在段后 */
-@media (min-width: 560px) and (max-width: 1019px) {
-  .u-yuan.fs { display: flex; flex-direction: column; }
-  .u-yuan.fs .plates-float { float: none; order: 1; margin: 8px 0 10px; }
-  .u-yuan.fs .plates-float .plate-pair { grid-template-columns: repeat(2, 104px); gap: 12px; }
-  .u-yuan.fs .plates-float .plate:not(.plate-pair .plate), .u-yuan.fs .plates-float .plate-color:not(.plate-pair .plate) { width: 132px; }
-  .u-yuan.fs .plates-row { order: 2; }
-  .u-yuan.fs .scene-list { order: 3; }
+/* ============================================================
+   图文版式 · 对页式
+   正文单栏阅读；本段图版不插进正文，桌面端放在右侧随读切换的「本段图版」窗，
+   像书的对页插图；手机端在段内左右滑动。图一律按原比例、等高并排，不裁切。
+   ============================================================ */
+.pl { margin: 0; display: grid; gap: 7px; min-width: 0; }
+.pl-ims { display: flex; gap: 6px; align-items: flex-end; justify-content: center; }
+.pl-im { flex: var(--ar) 1 0; min-width: 0; display: block; padding: 3px; background: var(--paper-light); border: 1px solid var(--line); border-radius: 1px; transition: border-color var(--ease); }
+.pl-im:hover { border-color: var(--vermilion); text-decoration: none; }
+.pl-im img { display: block; width: 100%; height: auto; }
+.pl-im.col, .pl-im.scn { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+.pl-anc .pl-im { flex: 0 1 62%; }
+.pl figcaption { line-height: 1.5; }
+.pl-name { display: inline-block; margin-right: 0.5em; font-family: var(--font-brush); font-weight: 400; font-size: 1.12rem; letter-spacing: 0.12em; color: var(--ink); }
+.pl-meta { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--ink-muted); }
+.pl-meta a { color: var(--vermilion); }
+.pl-eyebrow, .fs-label { display: block; font-size: 0.68rem; letter-spacing: 0.32em; color: var(--gold); }
+.pl-title { display: block; font-size: 0.84rem; color: var(--ink-soft); }
+.pl-im.anc img, .fs-fig.anc img { mix-blend-mode: multiply; }
+:root[data-theme="night"] .pl-im.anc img, :root[data-theme="night"] .fs-fig.anc img { filter: invert(1); mix-blend-mode: screen; opacity: 0.88; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] .pl-im.anc img, :root[data-theme="auto"] .fs-fig.anc img { filter: invert(1); mix-blend-mode: screen; opacity: 0.88; }
 }
-@media (max-width: 559px) {
-  .plates-float { margin-left: 14px; }
-  .plates-float .plate, .plates-float .plate-color { width: 100px; }
-  .plates-row .plate:not(.plate-color), .plates-row .plate-color { width: 108px; }
-  .plate-pair { grid-template-columns: repeat(2, 84px); gap: 10px; }
-  .plate-pair .plate { width: 100%; }
-  .plate figcaption, .pp-cap { font-size: 1rem; }
-  /* 对照单元在窄屏太宽，不浮动，排在正文之后 */
-  .u-yuan.pf { display: flex; flex-direction: column; }
-  .u-yuan.pf .plates-float { float: none; order: 1; margin: 6px 0 10px; }
-  .u-yuan.pf .plates-row { order: 2; }
-  .u-yuan.pf .scene-list { order: 3; }
-}
+/* 「彩图」关闭时：只留清代古图 */
+html.no-color .pl[data-color="1"], html.no-color .pl-im.col, html.no-color .pl-c, html.no-color .pl-dots i[data-color="1"],
+html.no-color .fs-fig.fs-color, html.no-color .fig-scene-extra { display: none; }
+html.no-color .pl-pair .pl-im.anc { flex: 0 1 62%; }
+html.no-color .unit.pl-coloronly .u-plates, html.no-color .unit.pl-coloronly .u-mark { display: none; }
+html.no-color .fs-dots { display: none; }
+.u-mark .n-anc { display: none; }
+html.no-color .u-mark .n-anc { display: inline; }
+html.no-color .u-mark .n-all { display: none; }
 
-/* 图鉴单图页：图版随「原文」正文靠右浮动，标题与小标题整行在上，正文左缘保持齐整；古今对照的切换按钮、两幅图、同卷画卷整体靠右 */
-.fig-layout { display: flow-root; --fw: clamp(240px, 34%, 420px); }
-.fig-layout .passage .fig-big { float: right; width: var(--fw); margin: 6px 0 18px 32px; }
-.fig-layout.has-compare { --fw: clamp(200px, 24%, 280px); }
-.fig-layout.has-compare .compare-box { float: right; width: calc(var(--fw) * 2 + 18px); margin: 6px 0 18px 32px; }
-.fig-layout.has-compare .compare-stage { align-items: start; }
-.fig-layout.has-compare .passage .fig-big { float: none; width: auto; margin: 0; }
-.fig-layout .passage .yuan { padding: 0; background: none; border-left: 0; }
-.fig-layout .passage .jinyi { background: none; padding: 0; margin-top: 0; }
-.fig-layout .color-note { padding: 0; background: none; border-left: 0; }
-@media (max-width: 640px) {
-  .fig-layout .passage .fig-big { float: none; width: auto; margin: 0 0 14px; }
-  .fig-layout.has-compare .compare-box { float: none; width: auto; margin: 0 0 14px; }
-  .fig-layout.has-compare .compare-stage { grid-template-columns: 1fr; }
+/* 手机与中宽屏：段内滑动图版 */
+.u-mark { display: none; }
+.u-plates { margin: 4px -26px 14px; }
+.pl-track { display: flex; align-items: flex-start; gap: 12px; transition: height 0.25s ease; padding: 0 26px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.pl-track::-webkit-scrollbar { display: none; }
+.pl-track > .pl { flex: 0 0 100%; scroll-snap-align: center; align-content: start; }
+.pl-track > .pl-anc .pl-im { flex-basis: 56%; }
+.pl-dots { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; }
+.pl-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line-strong); transition: width var(--ease), background var(--ease); }
+.pl-dots i.on { width: 16px; background: var(--vermilion); }
+.pl-dots span { margin-left: 8px; font-size: 0.7rem; letter-spacing: 0.15em; color: var(--ink-muted); }
+@media (min-width: 640px) and (max-width: 1099px) {
+  .pl-track > .pl { flex-basis: min(100%, 520px); }
 }
+.plate-pane { display: none; }
 
-/* 画卷多于两幅：三列小卡，避免左栏拉得过长、右栏今译下方空出大片 */
-@media (min-width: 560px) {
-  .scene-list.many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .scene-list.many .scene-band { padding: 8px; gap: 8px; }
-  .scene-list.many .scene-band strong { font-size: 0.84rem; }
-  .scene-list.many .sb-eyebrow { display: none; }
+/* 桌面：单栏正文 + 右侧「本段图版」窗 */
+@media (min-width: 1100px) {
+  .reading.has-pane { display: grid; grid-template-columns: minmax(0, 1fr) 392px; gap: 34px; align-items: start; }
+  .read-col { display: grid; gap: 22px; min-width: 0; }
+  .has-pane .unit { grid-template-columns: minmax(0, 1fr); position: relative; transition: box-shadow var(--ease); }
+  .has-pane .jinyi { border-left: 0; border-top: 1px dashed var(--line-strong); }
+  .has-pane .u-plates { display: none; }
+  .has-pane .unit.has-pl .u-yuan { padding-right: 76px; }
+  .has-pane .u-mark { display: block; position: absolute; top: 16px; right: 16px; padding: 1px 8px; font-size: 0.72rem; letter-spacing: 0.15em; color: var(--ink-muted); background: var(--paper-light); border: 1px solid var(--line-strong); border-radius: 2px; transition: all var(--ease); }
+  .has-pane .unit.is-on { box-shadow: inset 3px 0 0 var(--vermilion), 0 10px 30px -22px rgba(40, 30, 20, 0.5); }
+  .has-pane .unit.is-on .u-mark { color: #fbf3e4; background: var(--vermilion); border-color: var(--vermilion); }
+  .plate-pane { display: block; position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; overscroll-behavior: contain; padding: 18px 20px 14px; background: var(--paper-light); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 10px 30px -22px rgba(40, 30, 20, 0.5); scrollbar-width: thin; }
+  .pp-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .pp-eyebrow { font-size: 0.68rem; letter-spacing: 0.32em; color: var(--vermilion); white-space: nowrap; }
+  .pp-mtn { font-family: var(--font-brush); font-weight: 400; font-size: 1.35rem; letter-spacing: 0.14em; line-height: 1.3; }
+  .pp-count { margin-left: auto; font-size: 0.74rem; color: var(--ink-muted); white-space: nowrap; }
+  .pp-body { display: grid; gap: 18px; }
+  .pp-body.swap { animation: pp-in 0.35s ease; }
+  @keyframes pp-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: -6px; }
+  .pp-grid .pl figcaption { display: none; }
+  .pp-grid .pl-im { padding: 2px; }
+  .pp-grid .pl-im img { aspect-ratio: 4 / 3; object-fit: cover; }
+  .pp-idle { display: none; }
+  .plate-pane.idle .pp-idle { display: block; }
+  .plate-pane.idle .pp-head .pp-eyebrow::after { content: none; }
+  .pp-idle p { margin: 10px 0 0; font-size: 0.84rem; color: var(--ink-muted); line-height: 1.8; }
+  .pp-map { display: block; color: var(--ink-soft); font-size: 0.8rem; }
+  .pp-map img { width: 100%; border: 1px solid var(--line); border-radius: 2px; margin-bottom: 6px; }
+  .pp-hint { margin: 14px 0 0; font-size: 0.7rem; letter-spacing: 0.2em; color: var(--ink-muted); text-align: center; }
+}
+@media (min-width: 1100px) and (prefers-reduced-motion: reduce) { .pp-body.swap { animation: none; } }
+
+/* 图鉴单图页：全宽展台放大图版，下方居中单栏阅读 */
+.fig-stage { padding: 22px 0 26px; background: linear-gradient(180deg, var(--paper-deep), color-mix(in srgb, var(--paper-deep) 55%, var(--paper))); border-bottom: 1px solid var(--line); }
+.fig-stage .crumb { width: min(var(--wrap), 100% - 40px); margin: 0 auto 18px; }
+.fs-row { --gap: 40px; --ih: min(540px, 64vh, calc((min(var(--wrap), 100vw - 40px) - (var(--n) - 1) * var(--gap) - var(--n) * 18px) / var(--sum))); display: flex; justify-content: center; align-items: flex-end; gap: var(--gap); width: min(var(--wrap), 100% - 40px); margin: 0 auto; }
+.fs-fig { margin: 0; flex: none; display: grid; gap: 8px; }
+.fs-fig a { display: block; padding: 8px; background: var(--paper-light); border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 24px 50px -30px rgba(40, 30, 20, 0.6); }
+.fs-fig.fs-color a { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+.fs-fig img { display: block; height: var(--ih); width: auto; }
+.fs-fig figcaption { text-align: center; font-size: 0.76rem; color: var(--ink-muted); line-height: 1.6; }
+.fs-dots { display: none; }
+.fig-page { padding-top: 30px; }
+.fig-col { max-width: 40em; margin: 0 auto; }
+.fig-head { text-align: center; margin-bottom: 26px; }
+.fig-head .eyebrow { margin: 0; }
+.fig-head h1 { margin: 2px 0 0; font-family: var(--font-brush); font-weight: 400; font-size: clamp(2.8rem, 7vw, 4.6rem); letter-spacing: 0.16em; line-height: 1.15; }
+.fig-head .fig-py { display: block; margin: 4px 0 0; font-size: 1.05rem; }
+.fig-col .passage .yuan { padding: 0; background: none; border: 0; font-size: 1.2rem; line-height: 2.15; }
+.fig-col .passage .jinyi { margin: 0 0 18px; padding: 14px 0 0; background: none; border: 0; border-top: 1px dashed var(--line-strong); }
+.fig-col .color-note { padding: 0; margin: 0 0 18px; background: none; border: 0; }
+.fig-col .fig-scene-extra { margin: 6px 0 22px; padding: 0; background: none; border: 0; display: grid; gap: 6px; }
+.fig-col .fig-scene-extra a { display: block; padding: 6px; background: var(--paper-light); border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: 2px; }
+.fig-col .fig-scene-extra figcaption { text-align: left; }
+@media (max-width: 720px) {
+  .fs-row { width: auto; justify-content: flex-start; gap: 14px; padding: 0 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .fs-row::-webkit-scrollbar { display: none; }
+  .fs-fig { flex: 0 0 100%; scroll-snap-align: center; justify-items: center; }
+  .fs-row.is-pair .fs-fig { flex-basis: calc(100% - 28px); }
+  .fs-fig a { padding: 6px; }
+  .fs-fig img { height: auto; width: auto; max-width: 100%; max-height: 62vh; }
+  .fs-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+  .fs-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line-strong); transition: width var(--ease), background var(--ease); }
+  .fs-dots i.on { width: 16px; background: var(--vermilion); }
+  .fig-col .passage .yuan { font-size: 1.12rem; line-height: 2.05; }
 }
