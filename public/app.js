@@ -337,35 +337,107 @@
       addEventListener('resize', queue);
       run();
     }
+  }
 
-    // 阅读页：异兽现形（仅作用于清代古图，彩绘直接呈现）
-    const plates = [...document.querySelectorAll('.unit .plate:not(.plate-color)')];
-    if (plates.length) {
-      document.documentElement.classList.add('px');
-      const live = new Set();
-      let queued = false;
-      const step = () => {
-        queued = false;
-        for (const el of live) {
-          const r = el.getBoundingClientRect();
-          const p = Math.max(el._p || 0, clamp((innerHeight * 0.92 - r.top) / (innerHeight * 0.4)));
-          if (p !== el._p) { el._p = p; el.style.setProperty('--p', p.toFixed(3)); }
-          if (p >= 1) { live.delete(el); el.classList.add('stamped'); setTimeout(() => el.classList.add('shown'), 900); }
-        }
+  // 篇目页 · 对页式图版：桌面端右侧「本段图版」窗跟随阅读位置切换；手机端段内滑动图版的圆点指示
+  const reading = document.querySelector('.reading.has-pane');
+  if (reading) {
+    const pane = reading.querySelector('.plate-pane');
+    const ppBody = pane.querySelector('.pp-body');
+    const ppMtn = pane.querySelector('.pp-mtn');
+    const ppCount = pane.querySelector('.pp-count');
+    const units = [...reading.querySelectorAll('.unit.has-pl')];
+    const wide = matchMedia('(min-width: 1100px)');
+    let cur;
+    const visible = (u) => [...u.querySelectorAll('.u-plates .pl')].filter((f) => !(root.classList.contains('no-color') && f.dataset.color === '1'));
+    const show = (u, force = false) => {
+      if (u === cur && !force) return;
+      cur?.classList.remove('is-on');
+      const items = u ? visible(u) : [];
+      if (!items.length) {
+        cur = null;
+        pane.classList.add('idle');
+        ppMtn.textContent = '';
+        ppCount.textContent = '';
+        ppBody.replaceChildren();
+        return;
+      }
+      cur = u;
+      u.classList.add('is-on');
+      pane.classList.remove('idle');
+      ppMtn.textContent = u.dataset.mtn || '';
+      ppCount.textContent = `${items.length} 幅`;
+      const frag = document.createDocumentFragment();
+      let grid = null;
+      let scenes = 0;
+      for (const f of items) {
+        const c = f.cloneNode(true);
+        c.querySelectorAll('img').forEach((i) => { i.loading = 'eager'; });
+        if (f.classList.contains('pl-scene') && scenes++ > 0) {
+          if (!grid) { grid = document.createElement('div'); grid.className = 'pp-grid'; frag.append(grid); }
+          grid.append(c);
+        } else frag.append(c);
+      }
+      ppBody.replaceChildren(frag);
+      ppBody.classList.remove('swap');
+      void ppBody.offsetWidth;
+      ppBody.classList.add('swap');
+      pane.scrollTop = 0;
+    };
+    // 取离「阅读线」（视口 38% 高处）最近的带图段落；附近都没有图时显示本篇路线图
+    let queued = false;
+    const pick = () => {
+      queued = false;
+      if (!wide.matches) return;
+      const line = innerHeight * 0.38;
+      let best = null;
+      let bestD = Infinity;
+      for (const u of units) {
+        if (!visible(u).length) continue;
+        const r = u.getBoundingClientRect();
+        const d = r.top > line ? r.top - line : r.bottom < line ? line - r.bottom : 0;
+        if (d < bestD) { bestD = d; best = u; }
+        if (r.top > line + innerHeight) break;
+      }
+      show(bestD <= innerHeight * 0.55 ? best : null);
+    };
+    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(pick); } };
+    addEventListener('scroll', queue, { passive: true });
+    addEventListener('resize', queue);
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('[data-act="color"]')) setTimeout(() => { const u = cur; cur = undefined; show(u, true); queue(); }, 0);
+    });
+    pick();
+
+    for (const box of reading.querySelectorAll('.u-plates')) {
+      const track = box.querySelector('.pl-track');
+      const dots = [...box.querySelectorAll('.pl-dots i')];
+      if (dots.length < 2) continue;
+      // 各张图高矮不一：轨道高度跟随当前这张，避免矮图下方留白
+      const sync = () => {
+        if (wide.matches) { track.style.height = ''; return; }
+        const slides = [...track.children].filter((s) => s.offsetParent);
+        if (!slides.length) return;
+        const i = Math.min(Math.round(track.scrollLeft / Math.max(1, slides[0].offsetWidth + 12)), slides.length - 1);
+        dots.filter((d) => d.offsetParent).forEach((d, k) => d.classList.toggle('on', k === i));
+        track.style.height = `${slides[i].offsetHeight}px`;
       };
-      const queue = () => { if (live.size && !queued) { queued = true; requestAnimationFrame(step); } };
-      const io = new IntersectionObserver((entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) live.add(e.target);
-          else {
-            live.delete(e.target);
-            if (e.boundingClientRect.top < 0) { e.target.classList.add('shown'); io.unobserve(e.target); }
-          }
-        }
-        queue();
-      }, { rootMargin: '0px 0px 10% 0px' });
-      plates.forEach((p) => io.observe(p));
-      addEventListener('scroll', queue, { passive: true });
+      track.addEventListener('scroll', () => requestAnimationFrame(sync), { passive: true });
+      addEventListener('resize', sync);
+      addEventListener('load', sync);
+      document.addEventListener('click', (e) => { if (e.target.closest('[data-act="color"]')) setTimeout(sync, 0); });
+      track.querySelectorAll('img').forEach((im) => im.addEventListener('load', sync, { once: true }));
+      sync();
     }
+  }
+
+  // 图鉴单图页：手机端展台滑动的圆点指示
+  const fsRow = document.querySelector('.fs-row.is-pair');
+  if (fsRow) {
+    const dots = [...document.querySelectorAll('.fs-dots i')];
+    fsRow.addEventListener('scroll', () => {
+      const i = Math.round(fsRow.scrollLeft / Math.max(1, fsRow.clientWidth - 28));
+      dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    }, { passive: true });
   }
 })();
